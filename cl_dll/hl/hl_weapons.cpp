@@ -807,6 +807,11 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 
 	// Set player variables that weapons code might check/alter
 	player.pev->button = cmd->buttons;
+	// The server applies cmd->viewangles before weapon processing. Mirror
+	// that same view direction in the predicted player entity so free-aim
+	// uses an identical base orientation under cl_lw 1.
+	player.pev->v_angle = Vector( cmd->viewangles[0], cmd->viewangles[1], cmd->viewangles[2] );
+	player.pev->punchangle = Vector( from->client.punchangle[0], from->client.punchangle[1], from->client.punchangle[2] );
 
 	player.pev->velocity = from->client.velocity;
 	player.pev->flags = from->client.flags;
@@ -835,6 +840,51 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	if( from->client.m_iId )
 	{
 		player.m_pActiveItem = g_pWpns[from->client.m_iId];
+	}
+
+	// Report the command and capability metadata before prediction validation.
+	if( cmd && ( cmd->buttons & IN_ATTACK ) )
+	{
+		const int iPredictedFlags = player.m_pActiveItem ?
+			player.m_pActiveItem->iFlags() : -1;
+
+		gEngfuncs.Con_Printf(
+			"[FA PRED CHECK] tag=%d payload=(%.3f,%.3f,%.3f) weapon=%d flags=0x%X buttons=0x%X\n",
+			cmd->impact_index,
+			cmd->impact_position[0], cmd->impact_position[1],
+			cmd->impact_position[2],
+			player.m_pActiveItem ? player.m_pActiveItem->m_iId : -1,
+			iPredictedFlags, cmd->buttons );
+	}
+
+	// Mirror the validated usercmd free-aim state into client weapon prediction.
+	player.m_bFreeAimActive = FALSE;
+	player.m_flFreeAimYaw = 0.0f;
+	player.m_flFreeAimPitch = 0.0f;
+	if( cmd && cmd->impact_index == FREE_AIM_USERCMD_TAG &&
+		cmd->impact_position[2] >= 0.5f &&
+		cmd->impact_position[0] >= -FREE_AIM_MAX_YAW &&
+		cmd->impact_position[0] <= FREE_AIM_MAX_YAW &&
+		cmd->impact_position[1] >= -FREE_AIM_MAX_PITCH &&
+		cmd->impact_position[1] <= FREE_AIM_MAX_PITCH &&
+		player.m_pActiveItem &&
+		( player.m_pActiveItem->iFlags() & ITEM_FLAG_FREE_AIM ) )
+	{
+		player.m_bFreeAimActive = TRUE;
+		player.m_flFreeAimYaw = cmd->impact_position[0];
+		player.m_flFreeAimPitch = cmd->impact_position[1];
+
+		if( cmd->buttons & IN_ATTACK )
+		{
+			gEngfuncs.Con_Printf(
+				"[FA PRED] tag=%d payload=(%.3f,%.3f,%.3f) active=%d weapon=%d cmd=(%.3f,%.3f) punch=(%.3f,%.3f)\n",
+				cmd->impact_index, cmd->impact_position[0], cmd->impact_position[1],
+				cmd->impact_position[2], player.m_bFreeAimActive,
+				player.m_pActiveItem ? player.m_pActiveItem->m_iId : -1,
+				cmd->viewangles[0], cmd->viewangles[1],
+				player.pev->punchangle.x, player.pev->punchangle.y );
+		}
+
 	}
 
 	if( player.m_pActiveItem->m_iId == WEAPON_RPG )

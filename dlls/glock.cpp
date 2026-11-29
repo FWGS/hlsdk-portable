@@ -90,7 +90,7 @@ int CGlock::GetItemInfo( ItemInfo *p )
 	p->iMaxClip = GLOCK_MAX_CLIP;
 	p->iSlot = 1;
 	p->iPosition = 0;
-	p->iFlags = 0;
+	p->iFlags = ITEM_FLAG_FREE_AIM;
 	p->iId = m_iId = WEAPON_GLOCK;
 	p->iWeight = GLOCK_WEIGHT;
 
@@ -174,8 +174,48 @@ void CGlock::GlockFire( BOOL fUseAutoAim )
 
 	Vector vecSrc = m_pPlayer->GetGunPosition();
 	Vector vecAiming;
+	Vector vecEventAngles = g_vecZero;
+	Vector vecPlaybackEventAngles = g_vecZero;
 
-	if( fUseAutoAim )
+	// Calculate free aim in the shared weapon code so both client prediction
+	// and server-authoritative firing use exactly the same direction.
+	const BOOL bUseFreeAim = fUseAutoAim &&
+		m_pPlayer->m_bFreeAimActive &&
+		m_pPlayer->m_pActiveItem &&
+		( m_pPlayer->m_pActiveItem->iFlags() & ITEM_FLAG_FREE_AIM );
+
+	if( bUseFreeAim )
+	{
+#ifdef CLIENT_DLL
+		vecEventAngles = m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle;
+#else
+		// Server PMove already includes punchangle in pev->v_angle.
+		vecEventAngles = m_pPlayer->pev->v_angle;
+#endif
+		vecEventAngles = vecEventAngles +
+			Vector( m_pPlayer->m_flFreeAimPitch, m_pPlayer->m_flFreeAimYaw, 0.0f );
+		UTIL_MakeVectors( vecEventAngles );
+
+		// Keep the actual firing direction untouched. Xash converts
+		// network player-event pitch by multiplying it by -3, so
+		// compensate only the angles sent through the server event.
+		vecPlaybackEventAngles = vecEventAngles;
+#ifndef CLIENT_DLL
+		vecPlaybackEventAngles.x = -vecPlaybackEventAngles.x / 3.0f;
+#endif
+		vecAiming = gpGlobals->v_forward;
+#ifndef CLIENT_DLL
+		ALERT( at_console,
+			"[FA SERVER FIRE] base=(%.3f,%.3f) punch=(%.3f,%.3f) offset=(%.3f,%.3f) final=(%.3f,%.3f) dir=(%.4f,%.4f,%.4f)\n",
+			m_pPlayer->pev->v_angle.x, m_pPlayer->pev->v_angle.y,
+			m_pPlayer->pev->punchangle.x, m_pPlayer->pev->punchangle.y,
+			m_pPlayer->m_flFreeAimPitch, m_pPlayer->m_flFreeAimYaw,
+			vecEventAngles.x, vecEventAngles.y,
+			vecAiming.x, vecAiming.y, vecAiming.z );
+#endif
+
+	}
+	else if( fUseAutoAim )
 	{
 		vecAiming = m_pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );
 	}
@@ -187,7 +227,9 @@ void CGlock::GlockFire( BOOL fUseAutoAim )
 	Vector vecDir;
 	vecDir = m_pPlayer->FireBulletsPlayer( 1, vecSrc, vecAiming, Vector( flSpread, flSpread, flSpread ), 8192, BULLET_PLAYER_9MM, 0, 0, m_pPlayer->pev, m_pPlayer->random_seed );
 
-	PLAYBACK_EVENT_FULL( flags, m_pPlayer->edict(), fUseAutoAim ? m_usFireGlock1 : m_usFireGlock2, 0.0, g_vecZero, g_vecZero, vecDir.x, vecDir.y, 0, 0, ( m_iClip == 0 ) ? 1 : 0, 0 );
+	// The event handler traces its visual bullet using args->angles.
+	// Supply the independent aim angles instead of the camera's center.
+	PLAYBACK_EVENT_FULL( flags, m_pPlayer->edict(), fUseAutoAim ? m_usFireGlock1 : m_usFireGlock2, 0.0, g_vecZero, bUseFreeAim ? vecPlaybackEventAngles : g_vecZero, vecDir.x, vecDir.y, 0, 0, ( m_iClip == 0 ) ? 1 : 0, 0 );
 
 	// HL2's pistol uses a 0.5-second held-fire rate. Releasing the trigger
 	// after the 0.1-second minimum lockout enables immediate click-to-fire.

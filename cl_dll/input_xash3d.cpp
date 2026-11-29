@@ -1,5 +1,7 @@
 #include "hud.h"
 #include "usercmd.h"
+#include <math.h>
+#include "usercmd.h"
 #include "cvardef.h"
 #include "kbutton.h"
 #include "keydefs.h"
@@ -152,10 +154,123 @@ void FWGSInput::IN_ClientMoveEvent( float forwardmove, float sidemove )
 	ac_movecount++;
 }
 
+
+static float s_freeAimYaw = 0.0f;
+static float s_freeAimPitch = 0.0f;
+static float s_freeAimBlend = 0.0f;
+
+extern "C" int IN_FreeAimIsActive( void );
+extern "C" void IN_FreeAimClearButton( void );
+
+extern "C" float IN_FreeAimGetYaw( void ) { return s_freeAimYaw; }
+extern "C" float IN_FreeAimGetPitch( void ) { return s_freeAimPitch; }
+extern "C" float IN_FreeAimGetBlend( void ) { return s_freeAimBlend; }
+
 void FWGSInput::IN_ClientLookEvent( float relyaw, float relpitch )
 {
 	rel_yaw += relyaw;
 	rel_pitch += relpitch;
+}
+
+
+// Return the horizontal FOV actually used by Xash after widescreen adjustment.
+// This mirrors V_AdjustFov() in the engine: preserve the 4:3 vertical FOV
+// while expanding the horizontal FOV on widescreen displays.
+float IN_FreeAimGetRenderFov( void )
+{
+    const float flDegreesPerRadian = 57.29577951308232f;
+    const float flHalfRadiansPerDegree = 0.008726646259971648f;
+
+    float flFov = ( gHUD.m_iFOV > 1 ) ? (float)gHUD.m_iFOV : 90.0f;
+
+    if( gHUD.m_iFOV <= 1 && gEngfuncs.pfnGetCvarFloat )
+        flFov = gEngfuncs.pfnGetCvarFloat( "default_fov" );
+
+    // Match the engine's initial cl.local.scr_fov bounds.
+    if( flFov < 10.0f ) flFov = 10.0f;
+    if( flFov > 150.0f ) flFov = 150.0f;
+
+    const int screenWidth = gHUD.m_scrinfo.iWidth;
+    const int screenHeight = gHUD.m_scrinfo.iHeight;
+
+    if( screenWidth <= 0 || screenHeight <= 0 )
+        return flFov;
+
+    // Match refState.wideScreen in the renderer.
+    if( screenWidth * 3 == screenHeight * 4 ||
+        screenWidth * 4 == screenHeight * 5 )
+        return flFov;
+
+    if( !gEngfuncs.pfnGetCvarFloat ||
+        gEngfuncs.pfnGetCvarFloat( "r_adjust_fov" ) == 0.0f )
+        return flFov;
+
+    // V_CalcFov(fov, 640, 480) gives the preserved 4:3 vertical FOV.
+    // Its half-angle tangent is exactly 0.75 * tan(horizontalFov / 2).
+    const float flVerticalHalfFovTan =
+        0.75f * tanf( flFov * flHalfRadiansPerDegree );
+
+    // The engine then converts that vertical FOV back to the current
+    // display's horizontal FOV.
+    const float flAdjustedHalfFovTan =
+        ( (float)screenWidth / (float)screenHeight ) *
+        flVerticalHalfFovTan;
+
+    float flAdjustedFov =
+        2.0f * atanf( flAdjustedHalfFovTan ) * flDegreesPerRadian;
+
+    // V_AdjustFov never reduces the original horizontal FOV.
+    if( flAdjustedFov < flFov )
+        flAdjustedFov = flFov;
+
+    return flAdjustedFov;
+}
+
+static void IN_GetFreeAimLimits( float flYaw, float &flMaxYaw, float &flMaxPitch )
+{
+	// Keep the reticle centre within 10% of every viewport edge.
+	const float flScreenRange = 0.80f;
+	const float flRadiansPerDegree = 0.017453292519943295f;
+	const float flDegreesPerRadian = 57.29577951308232f;
+
+	float flFov = IN_FreeAimGetRenderFov();
+
+	if( flFov < 1.0f ) flFov = 1.0f;
+	if( flFov > 179.0f ) flFov = 179.0f;
+
+	const float flHalfFovTan = tanf( flFov * 0.008726646259971648f );
+
+	if( gHUD.m_scrinfo.iWidth <= 0 || gHUD.m_scrinfo.iHeight <= 0 || flHalfFovTan <= 0.0001f )
+	{
+		// Conservative fallback while the video viewport is unavailable.
+		flMaxYaw = 8.0f;
+		flMaxPitch = 5.0f;
+		return;
+	}
+
+	// Horizontal projection: 80% of the viewport width is usable.
+	flMaxYaw = atanf( flScreenRange * flHalfFovTan ) *
+		flDegreesPerRadian;
+
+	if( flMaxYaw > FREE_AIM_MAX_YAW )
+		flMaxYaw = FREE_AIM_MAX_YAW;
+
+	// Vertical projection: account for aspect ratio and the current
+	// horizontal offset so the reticle also stays inside the corners.
+	float flSafeYaw = fabsf( flYaw );
+	if( flSafeYaw > flMaxYaw )
+		flSafeYaw = flMaxYaw;
+
+	const float flPitchTangent =
+		flScreenRange *
+		( (float)gHUD.m_scrinfo.iHeight / (float)gHUD.m_scrinfo.iWidth ) *
+		flHalfFovTan *
+		cosf( flSafeYaw * flRadiansPerDegree );
+
+	flMaxPitch = atanf( flPitchTangent ) * flDegreesPerRadian;
+
+	if( flMaxPitch > FREE_AIM_MAX_PITCH )
+		flMaxPitch = FREE_AIM_MAX_PITCH;
 }
 
 // Rotate camera and add move values to usercmd
@@ -165,7 +280,16 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 	bool fLadder = false;
 
 	if( gHUD.m_iIntermission )
+	{
+		IN_FreeAimClearButton();
+		s_freeAimYaw = s_freeAimPitch = s_freeAimBlend = 0.0f;
+		if( cmd )
+		{
+			cmd->impact_index = 0;
+			cmd->impact_position[0] = cmd->impact_position[1] = cmd->impact_position[2] = 0.0f;
+		}
 		return; // we can't move during intermission
+	}
 
 	if( cl_laddermode->value != 2 )
 	{
@@ -192,7 +316,51 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 	float mouse_sensitivity = gHUD.GetSensitivity() != 0 ? gHUD.GetSensitivity() : IN_GetMouseSensitivity();
 	rel_yaw *= mouse_sensitivity;
 	rel_pitch *= mouse_sensitivity;
-	viewangles[YAW] += rel_yaw;
+
+	// Ease the zoom/recenter envelope with a time-based response. A 0.05s
+	// time constant reaches roughly 95% of its target in the requested 0.15s.
+	float freeAimDt = frametime;
+	if( freeAimDt < 0.0f ) freeAimDt = 0.0f;
+	if( freeAimDt > 0.25f ) freeAimDt = 0.25f;
+	const float freeAimAlpha = 1.0f - expf( -freeAimDt / 0.05f );
+	const bool freeAimActive = IN_FreeAimIsActive() != 0;
+	s_freeAimBlend += ( ( freeAimActive ? 1.0f : 0.0f ) - s_freeAimBlend ) * freeAimAlpha;
+
+	if( freeAimActive )
+	{
+		const float candidateYaw = s_freeAimYaw + rel_yaw;
+		const float candidatePitch = s_freeAimPitch + rel_pitch;
+		float flMaxYaw, flMaxPitch;
+
+		IN_GetFreeAimLimits( s_freeAimYaw, flMaxYaw, flMaxPitch );
+
+		s_freeAimYaw = candidateYaw;
+		if( s_freeAimYaw < -flMaxYaw ) s_freeAimYaw = -flMaxYaw;
+		if( s_freeAimYaw > flMaxYaw ) s_freeAimYaw = flMaxYaw;
+
+		// The vertical envelope narrows slightly near the horizontal edges,
+		// matching the perspective projection used by the on-screen reticle.
+		IN_GetFreeAimLimits( s_freeAimYaw, flMaxYaw, flMaxPitch );
+
+		s_freeAimPitch = candidatePitch;
+		if( s_freeAimPitch < -flMaxPitch ) s_freeAimPitch = -flMaxPitch;
+		if( s_freeAimPitch > flMaxPitch ) s_freeAimPitch = flMaxPitch;
+
+		// Mouse movement beyond the viewport boundary turns the camera.
+		// The reticle stays at the boundary while the camera catches up.
+		viewangles[YAW] += candidateYaw - s_freeAimYaw;
+		viewangles[PITCH] += candidatePitch - s_freeAimPitch;
+	}
+	else
+	{
+		viewangles[YAW] += rel_yaw;
+		// Pitch is applied by the existing shared path below (or to MOTD scroll).
+		s_freeAimYaw += ( 0.0f - s_freeAimYaw ) * freeAimAlpha;
+		s_freeAimPitch += ( 0.0f - s_freeAimPitch ) * freeAimAlpha;
+		if( fabsf( s_freeAimYaw ) < 0.01f ) s_freeAimYaw = 0.0f;
+		if( fabsf( s_freeAimPitch ) < 0.01f ) s_freeAimPitch = 0.0f;
+	}
+
 	if( fLadder )
 	{
 		if( cl_laddermode->value == 1 )
@@ -201,7 +369,7 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 	}
 	if( gHUD.m_MOTD.m_bShow )
 		gHUD.m_MOTD.scroll += rel_pitch;
-	else
+	else if( !freeAimActive )
 		viewangles[PITCH] += rel_pitch;
 
 	if( viewangles[PITCH] > cl_pitchdown->value )
@@ -225,6 +393,16 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 			cmd->forwardmove = ac_forwardmove * cl_forwardspeed->value / ac_movecount;
 		if( ac_sidemove )
 			cmd->sidemove  = ac_sidemove * cl_sidespeed->value / ac_movecount;
+	}
+
+	// Carry the independent aim angles in Xash's already delta-encoded
+	// modder-reserved impact fields. The server validates the tag and weapon.
+	if( cmd )
+	{
+		cmd->impact_index = freeAimActive ? FREE_AIM_USERCMD_TAG : 0;
+		cmd->impact_position[0] = freeAimActive ? s_freeAimYaw : 0.0f;
+		cmd->impact_position[1] = freeAimActive ? s_freeAimPitch : 0.0f;
+		cmd->impact_position[2] = freeAimActive ? 1.0f : 0.0f;
 	}
 
 	ac_sidemove = ac_forwardmove = rel_pitch = rel_yaw = 0;
@@ -255,7 +433,8 @@ void FWGSInput::IN_MouseEvent( int mstate )
 
 void FWGSInput::IN_ClearStates( void )
 {
-	//gEngfuncs.Con_Printf( "IN_ClearStates\n" );
+	IN_FreeAimClearButton();
+	s_freeAimYaw = s_freeAimPitch = s_freeAimBlend = 0.0f;
 }
 
 void FWGSInput::IN_ActivateMouse( void )

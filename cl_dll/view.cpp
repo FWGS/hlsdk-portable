@@ -64,6 +64,11 @@ void VectorAngles( const float *forward, float *angles );
 
 extern engine_studio_api_t IEngineStudio;
 
+extern "C" float IN_FreeAimGetYaw( void );
+extern "C" float IN_FreeAimGetPitch( void );
+extern "C" float IN_FreeAimGetBlend( void );
+
+
 /*
 The view is allowed to move slightly from it's true position for bobbing,
 but if it exceeds 8 pixels linear distance (spherical, not box), the list of
@@ -905,6 +910,15 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 	// Portal 2 applies weapon bob first, then directional BaseViewModel lag,
 	// after the player view and GoldSrc stair/train smoothing are finalized.
 	V_ApplyPortal2ViewModelBobAndLag( pparams, view );
+
+	// Apply the detached weapon's angular offset after bob/lag so the
+	// viewmodel and projected free-aim reticle continue to agree.
+	const float freeAimBlend = IN_FreeAimGetBlend();
+	if( freeAimBlend > 0.001f )
+	{
+		view->angles[YAW] += IN_FreeAimGetYaw();
+		view->angles[PITCH] -= IN_FreeAimGetPitch();
+	}
 
 	// Source applies viewmodel shake at 10% after weapon bob and lag.
 	gEngfuncs.V_ApplyShake( view->origin, view->angles, 0.1f );
