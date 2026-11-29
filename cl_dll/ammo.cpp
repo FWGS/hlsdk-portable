@@ -32,6 +32,7 @@
 extern "C" int IN_FreeAimIsActive( void );
 extern "C" float IN_FreeAimGetYaw( void );
 extern "C" float IN_FreeAimGetPitch( void );
+extern void HUD_SetClientWeaponItemFlags( int iId, int iFlags );
 
 #include "ammohistory.h"
 #include "vgui_TeamFortressViewport.h"
@@ -720,6 +721,7 @@ int CHudAmmo::MsgFunc_WeaponList( const char *pszName, int iSize, void *pbuf )
 	if( Weapon.iAmmo2Type >= 0 && Weapon.iMax2 == 0 )
 		return 0;*/
 
+	HUD_SetClientWeaponItemFlags( Weapon.iId, Weapon.iFlags );
 	gWR.AddWeapon( &Weapon );
 
 	return 1;
@@ -924,6 +926,8 @@ bool CHudAmmo::IsFreeAimWeapon( void ) const
 	return m_pWeapon && ( m_pWeapon->iFlags & ITEM_FLAG_FREE_AIM ) != 0;
 }
 
+float IN_FreeAimGetRenderFov( void );
+
 void CHudAmmo::DrawFreeAimCrosshair( void )
 {
 	if( !IsFreeAimWeapon() || !IN_FreeAimIsActive() || !m_pWeapon ||
@@ -932,8 +936,9 @@ void CHudAmmo::DrawFreeAimCrosshair( void )
 		ScreenWidth <= 0 || ScreenHeight <= 0 )
 		return;
 
-	float flFov = ( gHUD.m_iFOV > 1 ) ? (float)gHUD.m_iFOV : CVAR_GET_FLOAT( "default_fov" );
-	flFov = bound( 1.0f, flFov, 179.0f );
+	float flFov = IN_FreeAimGetRenderFov();
+	if( flFov < 1.0f ) flFov = 1.0f;
+	if( flFov > 179.0f ) flFov = 179.0f;
 	const float flHalfFovTan = tanf( flFov * 0.008726646259971648f );
 	if( flHalfFovTan <= 0.0001f )
 		return;
@@ -943,7 +948,7 @@ void CHudAmmo::DrawFreeAimCrosshair( void )
 	const float flPixelsPerTangent = ( ScreenWidth * 0.5f ) / flHalfFovTan;
 	const float flYaw = IN_FreeAimGetYaw() * 0.017453292519943295f;
 	const float flPitch = IN_FreeAimGetPitch() * 0.017453292519943295f;
-	const int centerX = ScreenWidth / 2 + (int)( tanf( flYaw ) * flPixelsPerTangent );
+	const int centerX = ScreenWidth / 2 - (int)( tanf( flYaw ) * flPixelsPerTangent );
 	const float flCosYaw = Q_max( 0.001f, cosf( flYaw ) );
 	const int centerY = ScreenHeight / 2 + (int)( tanf( flPitch ) / flCosYaw * flPixelsPerTangent );
 

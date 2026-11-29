@@ -954,11 +954,14 @@ void CHud::Think( void )
 	if( newfov == 0 )
 	{
 		m_iFOV = default_fov->value;
-		const float freeAimBlend = bound( 0.0f, IN_FreeAimGetBlend(), 1.0f );
+		float freeAimBlend = IN_FreeAimGetBlend();
+	if( freeAimBlend < 0.0f ) freeAimBlend = 0.0f;
+	if( freeAimBlend > 1.0f ) freeAimBlend = 1.0f;
 		if( freeAimBlend > 0.001f )
 		{
 			float freeAimFov = CVAR_GET_FLOAT( "cl_freeaim_fov" );
-			freeAimFov = bound( 55.0f, freeAimFov, (float)default_fov->value );
+			if( freeAimFov < 55.0f ) freeAimFov = 55.0f;
+			if( freeAimFov > default_fov->value ) freeAimFov = default_fov->value;
 			m_iFOV = (int)( default_fov->value +
 				( freeAimFov - default_fov->value ) * freeAimBlend + 0.5f );
 		}

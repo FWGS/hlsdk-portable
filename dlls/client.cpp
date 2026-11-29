@@ -1916,6 +1916,15 @@ void CmdStart( const edict_t *player, const struct usercmd_s *cmd, unsigned int 
 		pl->m_flFreeAimPitch = cmd->impact_position[1];
 	}
 
+
+	if( cmd && ( cmd->buttons & IN_ATTACK ) )
+	{
+		ALERT( at_console,
+			"[FA SERVER CMD] tag=%d payload=(%.3f,%.3f,%.3f) active=%d weapon=%d\n",
+			cmd->impact_index, cmd->impact_position[0], cmd->impact_position[1],
+			cmd->impact_position[2], pl->m_bFreeAimActive,
+			pl->m_pActiveItem ? pl->m_pActiveItem->m_iId : -1 );
+	}
 	pl->random_seed = random_seed;
 }
 

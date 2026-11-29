@@ -120,6 +120,7 @@ kbutton_t	in_use;
 kbutton_t	in_jump;
 kbutton_t	in_attack;
 kbutton_t	in_attack2;
+kbutton_t	in_freeaim;
 kbutton_t	in_up;
 kbutton_t	in_down;
 kbutton_t	in_duck;

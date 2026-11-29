@@ -172,6 +172,107 @@ void FWGSInput::IN_ClientLookEvent( float relyaw, float relpitch )
 	rel_pitch += relpitch;
 }
 
+
+// Return the horizontal FOV actually used by Xash after widescreen adjustment.
+// This mirrors V_AdjustFov() in the engine: preserve the 4:3 vertical FOV
+// while expanding the horizontal FOV on widescreen displays.
+float IN_FreeAimGetRenderFov( void )
+{
+    const float flDegreesPerRadian = 57.29577951308232f;
+    const float flHalfRadiansPerDegree = 0.008726646259971648f;
+
+    float flFov = ( gHUD.m_iFOV > 1 ) ? (float)gHUD.m_iFOV : 90.0f;
+
+    if( gHUD.m_iFOV <= 1 && gEngfuncs.pfnGetCvarFloat )
+        flFov = gEngfuncs.pfnGetCvarFloat( "default_fov" );
+
+    // Match the engine's initial cl.local.scr_fov bounds.
+    if( flFov < 10.0f ) flFov = 10.0f;
+    if( flFov > 150.0f ) flFov = 150.0f;
+
+    const int screenWidth = gHUD.m_scrinfo.iWidth;
+    const int screenHeight = gHUD.m_scrinfo.iHeight;
+
+    if( screenWidth <= 0 || screenHeight <= 0 )
+        return flFov;
+
+    // Match refState.wideScreen in the renderer.
+    if( screenWidth * 3 == screenHeight * 4 ||
+        screenWidth * 4 == screenHeight * 5 )
+        return flFov;
+
+    if( !gEngfuncs.pfnGetCvarFloat ||
+        gEngfuncs.pfnGetCvarFloat( "r_adjust_fov" ) == 0.0f )
+        return flFov;
+
+    // V_CalcFov(fov, 640, 480) gives the preserved 4:3 vertical FOV.
+    // Its half-angle tangent is exactly 0.75 * tan(horizontalFov / 2).
+    const float flVerticalHalfFovTan =
+        0.75f * tanf( flFov * flHalfRadiansPerDegree );
+
+    // The engine then converts that vertical FOV back to the current
+    // display's horizontal FOV.
+    const float flAdjustedHalfFovTan =
+        ( (float)screenWidth / (float)screenHeight ) *
+        flVerticalHalfFovTan;
+
+    float flAdjustedFov =
+        2.0f * atanf( flAdjustedHalfFovTan ) * flDegreesPerRadian;
+
+    // V_AdjustFov never reduces the original horizontal FOV.
+    if( flAdjustedFov < flFov )
+        flAdjustedFov = flFov;
+
+    return flAdjustedFov;
+}
+
+static void IN_GetFreeAimLimits( float flYaw, float &flMaxYaw, float &flMaxPitch )
+{
+	// Keep the reticle centre within 10% of every viewport edge.
+	const float flScreenRange = 0.80f;
+	const float flRadiansPerDegree = 0.017453292519943295f;
+	const float flDegreesPerRadian = 57.29577951308232f;
+
+	float flFov = IN_FreeAimGetRenderFov();
+
+	if( flFov < 1.0f ) flFov = 1.0f;
+	if( flFov > 179.0f ) flFov = 179.0f;
+
+	const float flHalfFovTan = tanf( flFov * 0.008726646259971648f );
+
+	if( gHUD.m_scrinfo.iWidth <= 0 || gHUD.m_scrinfo.iHeight <= 0 || flHalfFovTan <= 0.0001f )
+	{
+		// Conservative fallback while the video viewport is unavailable.
+		flMaxYaw = 8.0f;
+		flMaxPitch = 5.0f;
+		return;
+	}
+
+	// Horizontal projection: 80% of the viewport width is usable.
+	flMaxYaw = atanf( flScreenRange * flHalfFovTan ) *
+		flDegreesPerRadian;
+
+	if( flMaxYaw > FREE_AIM_MAX_YAW )
+		flMaxYaw = FREE_AIM_MAX_YAW;
+
+	// Vertical projection: account for aspect ratio and the current
+	// horizontal offset so the reticle also stays inside the corners.
+	float flSafeYaw = fabsf( flYaw );
+	if( flSafeYaw > flMaxYaw )
+		flSafeYaw = flMaxYaw;
+
+	const float flPitchTangent =
+		flScreenRange *
+		( (float)gHUD.m_scrinfo.iHeight / (float)gHUD.m_scrinfo.iWidth ) *
+		flHalfFovTan *
+		cosf( flSafeYaw * flRadiansPerDegree );
+
+	flMaxPitch = atanf( flPitchTangent ) * flDegreesPerRadian;
+
+	if( flMaxPitch > FREE_AIM_MAX_PITCH )
+		flMaxPitch = FREE_AIM_MAX_PITCH;
+}
+
 // Rotate camera and add move values to usercmd
 void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 {
@@ -218,7 +319,9 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 
 	// Ease the zoom/recenter envelope with a time-based response. A 0.05s
 	// time constant reaches roughly 95% of its target in the requested 0.15s.
-	const float freeAimDt = bound( 0.0f, frametime, 0.25f );
+	float freeAimDt = frametime;
+	if( freeAimDt < 0.0f ) freeAimDt = 0.0f;
+	if( freeAimDt > 0.25f ) freeAimDt = 0.25f;
 	const float freeAimAlpha = 1.0f - expf( -freeAimDt / 0.05f );
 	const bool freeAimActive = IN_FreeAimIsActive() != 0;
 	s_freeAimBlend += ( ( freeAimActive ? 1.0f : 0.0f ) - s_freeAimBlend ) * freeAimAlpha;
@@ -227,11 +330,24 @@ void FWGSInput::IN_Move( float frametime, usercmd_t *cmd )
 	{
 		const float candidateYaw = s_freeAimYaw + rel_yaw;
 		const float candidatePitch = s_freeAimPitch + rel_pitch;
-		s_freeAimYaw = bound( -FREE_AIM_MAX_YAW, candidateYaw, FREE_AIM_MAX_YAW );
-		s_freeAimPitch = bound( -FREE_AIM_MAX_PITCH, candidatePitch, FREE_AIM_MAX_PITCH );
+		float flMaxYaw, flMaxPitch;
 
-		// Mouse movement that crosses the deadzone boundary transfers into
-		// camera rotation. At the edge, continued input naturally turns the view.
+		IN_GetFreeAimLimits( s_freeAimYaw, flMaxYaw, flMaxPitch );
+
+		s_freeAimYaw = candidateYaw;
+		if( s_freeAimYaw < -flMaxYaw ) s_freeAimYaw = -flMaxYaw;
+		if( s_freeAimYaw > flMaxYaw ) s_freeAimYaw = flMaxYaw;
+
+		// The vertical envelope narrows slightly near the horizontal edges,
+		// matching the perspective projection used by the on-screen reticle.
+		IN_GetFreeAimLimits( s_freeAimYaw, flMaxYaw, flMaxPitch );
+
+		s_freeAimPitch = candidatePitch;
+		if( s_freeAimPitch < -flMaxPitch ) s_freeAimPitch = -flMaxPitch;
+		if( s_freeAimPitch > flMaxPitch ) s_freeAimPitch = flMaxPitch;
+
+		// Mouse movement beyond the viewport boundary turns the camera.
+		// The reticle stays at the boundary while the camera catches up.
 		viewangles[YAW] += candidateYaw - s_freeAimYaw;
 		viewangles[PITCH] += candidatePitch - s_freeAimPitch;
 	}

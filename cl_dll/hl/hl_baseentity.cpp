@@ -37,7 +37,19 @@ int gmsgWeapPickup = 0;
 enginefuncs_t g_engfuncs;
 globalvars_t *gpGlobals;
 
+
 ItemInfo CBasePlayerItem::ItemInfoArray[MAX_WEAPONS];
+
+// WeaponList delivers weapon capability flags to the HUD/client.
+// Keep the shared client ItemInfoArray synchronized for predicted weapons.
+void HUD_SetClientWeaponItemFlags( int iId, int iFlags )
+{
+	if( iId < 0 || iId >= MAX_WEAPONS )
+		return;
+
+	CBasePlayerItem::ItemInfoArray[iId].iFlags = iFlags;
+}
+
 
 void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float volume, float attenuation, int flags, int pitch ) { }
 

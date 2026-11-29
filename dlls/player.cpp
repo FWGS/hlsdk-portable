@@ -5693,8 +5693,14 @@ Vector CBasePlayer::GetAutoaimVector( float flDelta )
 		( m_pActiveItem->iFlags() & ITEM_FLAG_FREE_AIM ) )
 	{
 		ResetAutoaim();
+#ifdef CLIENT_DLL
 		UTIL_MakeVectors( pev->v_angle + pev->punchangle +
 			Vector( m_flFreeAimPitch, m_flFreeAimYaw, 0.0f ) );
+#else
+		// Server PMove already includes punchangle in pev->v_angle.
+		UTIL_MakeVectors( pev->v_angle +
+			Vector( m_flFreeAimPitch, m_flFreeAimYaw, 0.0f ) );
+#endif
 		m_fOnTarget = FALSE;
 		return gpGlobals->v_forward;
 	}

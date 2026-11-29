@@ -499,7 +499,15 @@ static void EV_FireGlock_Impl( event_args_t *args )
 	VectorCopy( args->velocity, velocity );
 
 	empty = args->bparam1;
+
+
+
 	AngleVectors( angles, forward, right, up );
+
+	gEngfuncs.Con_Printf(
+		"[FA EVENT] angles=(%.3f,%.3f,%.3f) forward=(%.4f,%.4f,%.4f) spread=(%.5f,%.5f)\n",
+		angles[0], angles[1], angles[2],
+		forward[0], forward[1], forward[2], args->fparam1, args->fparam2 );
 
 	shell = gEngfuncs.pEventAPI->EV_FindModelIndex( "models/shell.mdl" );// brass shell
 
