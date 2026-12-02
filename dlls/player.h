@@ -141,6 +141,12 @@ public:
 	int					m_rgiSuitNoRepeat[CSUITNOREPEAT];		// suit sentence no repeat list
 	float				m_rgflSuitNoRepeatTime[CSUITNOREPEAT];	// how long to wait before allowing repeat
 	int					m_lastDamageAmount;		// Last damage taken
+	float	m_flInjurySeverity; // Physical injury severity, 0.0 to 3.0.
+	float	m_flNextInjuryRecoveryTime; // Earliest time physical injury can recover.
+	int		m_iClientInjurySeverity; // Last injury severity byte sent to the client.
+	float m_flBloodLoss; // Accumulated blood loss, 0.0 to 100.0.
+	float m_flNextBloodDripTime; // Next periodic floor blood decal.
+	int m_iClientBloodLoss; // Last blood-loss byte sent to the client.
 	float				m_tbdPrev;				// Time-based damage timer
 
 	float				m_flgeigerRange;		// range to nearest radiation source
@@ -220,6 +226,8 @@ public:
 	virtual void Duck( void );
 	virtual void PreThink( void );
 	void UpdateMovementSpeed( void );
+	void UpdatePhysicalInjury( void );
+	void UpdateBloodLoss( void );
 	virtual void PostThink( void );
 	virtual Vector GetGunPosition( void );
 	virtual int TakeHealth( float flHealth, int bitsDamageType );
