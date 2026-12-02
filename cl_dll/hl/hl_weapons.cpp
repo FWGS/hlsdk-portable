@@ -1092,16 +1092,16 @@ runfuncs is 1 if this is the first time we've predicted this command.  If so, so
 be ignored
 =====================
 */
-extern float g_flHL2AuxPowerPostRun;
-extern float g_flHL2AuxPowerFrom;
-extern float g_flHL2AuxDrainRate;
-extern float g_flHL2AuxRechargeRate;
-extern float g_flHL2AuxStartMinimum;
-extern int g_iHL2AuxFlagsFrom;
-extern int g_iHL2AuxFlagsPost;
-extern int g_iHL2AuxButtons;
-extern unsigned int g_iHL2AuxWeaponsFrom;
-extern unsigned int g_iHL2AuxWeaponsPost;
+extern float g_flAuxPowerPostRun;
+extern float g_flAuxPowerFrom;
+extern float g_flAuxDrainRate;
+extern float g_flAuxRechargeRate;
+extern float g_flAuxStartMinimum;
+extern int g_iAuxFlagsFrom;
+extern int g_iAuxFlagsPost;
+extern int g_iAuxButtons;
+extern unsigned int g_iAuxWeaponsFrom;
+extern unsigned int g_iAuxWeaponsPost;
 
 void _DLLEXPORT HUD_PostRunCmd( struct local_state_s *from, struct local_state_s *to, struct usercmd_s *cmd, int runfuncs, double time, unsigned int random_seed )
 {
@@ -1111,21 +1111,21 @@ void _DLLEXPORT HUD_PostRunCmd( struct local_state_s *from, struct local_state_s
 	// settings and button/flag state that determine suit-device activity.
 	if( from )
 	{
-		g_flHL2AuxPowerFrom = from->client.fuser4;
-		g_iHL2AuxFlagsFrom = from->client.iuser4;
-		g_iHL2AuxWeaponsFrom = (unsigned int)from->client.weapons;
+		g_flAuxPowerFrom = from->client.fuser4;
+		g_iAuxFlagsFrom = from->client.iuser4;
+		g_iAuxWeaponsFrom = (unsigned int)from->client.weapons;
 	}
 	if( to )
 	{
-		g_flHL2AuxPowerPostRun = to->client.fuser4;
-		g_iHL2AuxWeaponsPost = (unsigned int)to->client.weapons;
-		g_flHL2AuxDrainRate = to->client.vuser4[0];
-		g_flHL2AuxRechargeRate = to->client.vuser4[1];
-		g_flHL2AuxStartMinimum = to->client.vuser4[2];
-		g_iHL2AuxFlagsPost = to->client.iuser4;
+		g_flAuxPowerPostRun = to->client.fuser4;
+		g_iAuxWeaponsPost = (unsigned int)to->client.weapons;
+		g_flAuxDrainRate = to->client.vuser4[0];
+		g_flAuxRechargeRate = to->client.vuser4[1];
+		g_flAuxStartMinimum = to->client.vuser4[2];
+		g_iAuxFlagsPost = to->client.iuser4;
 	}
 	if( cmd )
-		g_iHL2AuxButtons = cmd->buttons;
+		g_iAuxButtons = cmd->buttons;
 
 #if CLIENT_WEAPONS
 	if( cl_lw && cl_lw->value )

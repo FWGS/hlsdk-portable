@@ -77,11 +77,11 @@ playermove_t *pmove = NULL;
 #define PLAYER_FATAL_FALL_SPEED		1024// approx 60 feet
 #define PLAYER_MAX_SAFE_FALL_SPEED	580// approx 20 feet
 #define DAMAGE_FOR_FALL_SPEED		(float) 100 / ( PLAYER_FATAL_FALL_SPEED - PLAYER_MAX_SAFE_FALL_SPEED )// damage per unit per second.
-// HL2 (600 gravity) landing-feedback thresholds from Source shareddefs.h.
+// Landing-feedback thresholds for this movement configuration (600 gravity).
 // GoldSrc's separate 580-unit fall-damage threshold is intentionally retained.
 #define PLAYER_MIN_BOUNCE_SPEED		173
 #define PLAYER_FALL_PUNCH_THRESHHOLD	303.0f
-#define PLAYER_HL2_LANDING_SAFE_SPEED	526.5f
+#define PLAYER_LANDING_SAFE_SPEED	526.5f
 
 // Source SDK 2013 CGameMovement::DecayPunchAngle spring parameters.
 #define PUNCH_DAMPING			9.0f
@@ -93,8 +93,8 @@ playermove_t *pmove = NULL;
 #define PLAYER_LONGJUMP_SPEED		350 // how fast we longjump
 
 #define PLAYER_DUCKING_MULTIPLIER	0.333f
-#define HL2_JUMP_TIME_MS			510.0f
-#define HL2_DUCK_JUMP_TIME_MS		1000.0f
+#define PLAYER_JUMP_TIME_MS			510.0f
+#define PLAYER_DUCK_JUMP_TIME_MS		1000.0f
 
 // double to float warning
 #if _MSC_VER
@@ -1474,7 +1474,7 @@ void PM_Friction( void )
 	{
 		// Source uses the ground surface friction directly. GoldSrc's
 		// edge-friction probe adds an extra slowdown near ledges that
-		// Half-Life 2 does not apply.
+		// This adjustment is not applied.
 		friction = pmove->movevars->friction * pmove->friction * pmove->surfacefriction;
 
 		// Bleed off some speed, using stopspeed as the low-speed control.
@@ -2218,12 +2218,12 @@ static void PM_GetUnDuckOrigin( vec3_t newOrigin )
 
 	VectorCopy( pmove->origin, newOrigin );
 
-	if( pmove->iuser4 & HL2_PM_DUCK_ORIGIN_SHIFTED )
+	if( pmove->iuser4 & PM_STATE_DUCK_ORIGIN_SHIFTED )
 	{
 		for( i = 0; i < 3; i++ )
 			newOrigin[i] += pmove->player_mins[1][i] - pmove->player_mins[0][i];
 	}
-	else if( pmove->iuser4 & HL2_PM_DUCK_AIR_OFFSET )
+	else if( pmove->iuser4 & PM_STATE_DUCK_AIR_OFFSET )
 	{
 		// Reverse the eye-height compensation applied when the crouched hull
 		// was committed in mid-air. GoldSrc's ducked and standing hull centers differ by 18 units.
@@ -2324,8 +2324,8 @@ static void PM_FinishDuck( void )
 			for( i = 0; i < 3; i++ )
 				pmove->origin[i] -= ( pmove->player_mins[1][i] - pmove->player_mins[0][i] );
 
-			pmove->iuser4 &= ~HL2_PM_DUCK_AIR_OFFSET;
-			pmove->iuser4 |= HL2_PM_DUCK_ORIGIN_SHIFTED;
+			pmove->iuser4 &= ~PM_STATE_DUCK_AIR_OFFSET;
+			pmove->iuser4 |= PM_STATE_DUCK_ORIGIN_SHIFTED;
 		}
 		else
 		{
@@ -2333,8 +2333,8 @@ static void PM_FinishDuck( void )
 			// centered-hull eye offset drops by 18 units, so raise the origin
 			// by the same amount to preserve the Source camera position.
 			pmove->origin[2] += ( VEC_VIEW - VEC_DUCK_VIEW );
-			pmove->iuser4 &= ~HL2_PM_DUCK_ORIGIN_SHIFTED;
-			pmove->iuser4 |= HL2_PM_DUCK_AIR_OFFSET;
+			pmove->iuser4 &= ~PM_STATE_DUCK_ORIGIN_SHIFTED;
+			pmove->iuser4 |= PM_STATE_DUCK_AIR_OFFSET;
 		}
 
 		PM_FixPlayerCrouchStuck( STUCK_MOVEUP );
@@ -2362,8 +2362,8 @@ static void PM_FinishUnDuck( void )
 	pmove->view_ofs[2] = VEC_VIEW;
 
 	VectorCopy( newOrigin, pmove->origin );
-	pmove->iuser4 &= ~( HL2_PM_DUCK_ORIGIN_SHIFTED |
-		HL2_PM_DUCK_AIR_OFFSET | HL2_PM_IN_DUCK_JUMP );
+	pmove->iuser4 &= ~( PM_STATE_DUCK_ORIGIN_SHIFTED |
+		PM_STATE_DUCK_AIR_OFFSET | PM_STATE_IN_DUCK_JUMP );
 	PM_CatagorizePosition();
 }
 
@@ -2385,7 +2385,7 @@ static void PM_SetDuckedEyeOffset( float duckFraction )
 
 	if( pmove->flags & FL_DUCKING )
 	{
-		standingView = ( pmove->iuser4 & HL2_PM_DUCK_ORIGIN_SHIFTED ) ?
+		standingView = ( pmove->iuser4 & PM_STATE_DUCK_ORIGIN_SHIFTED ) ?
 			( VEC_VIEW + fMore ) : VEC_VIEW;
 		pmove->view_ofs[2] = ( VEC_DUCK_VIEW * duckFraction ) +
 			( standingView * ( 1.0f - duckFraction ) );
@@ -2428,8 +2428,8 @@ static void PM_StartUnDuckJump( void )
 	pmove->view_ofs[2] = VEC_DUCK_VIEW;
 
 	pmove->origin[2] += ( VEC_VIEW - VEC_DUCK_VIEW );
-	pmove->iuser4 &= ~HL2_PM_DUCK_ORIGIN_SHIFTED;
-	pmove->iuser4 |= HL2_PM_DUCK_AIR_OFFSET;
+	pmove->iuser4 &= ~PM_STATE_DUCK_ORIGIN_SHIFTED;
+	pmove->iuser4 |= PM_STATE_DUCK_AIR_OFFSET;
 
 	PM_FixPlayerCrouchStuck( STUCK_MOVEUP );
 	PM_CatagorizePosition();
@@ -2510,8 +2510,8 @@ static void PM_FinishUnDuckJump( const pmtrace_t *trace )
 	pmove->flags &= ~FL_DUCKING;
 	pmove->bInDuck = false;
 	pmove->flDuckTime = 0;
-	pmove->iuser4 &= ~( HL2_PM_DUCK_ORIGIN_SHIFTED |
-		HL2_PM_DUCK_AIR_OFFSET | HL2_PM_IN_DUCK_JUMP );
+	pmove->iuser4 &= ~( PM_STATE_DUCK_ORIGIN_SHIFTED |
+		PM_STATE_DUCK_AIR_OFFSET | PM_STATE_IN_DUCK_JUMP );
 
 	pmove->vuser2[0] = 0.0f;
 	pmove->vuser2[1] = 0.0f;
@@ -2556,7 +2556,7 @@ static void PM_UpdateDuckJumpEyeOffset( void )
 		return;
 
 	duckMilliseconds = max( 0.0f,
-		HL2_DUCK_JUMP_TIME_MS - pmove->vuser2[0] );
+		PLAYER_DUCK_JUMP_TIME_MS - pmove->vuser2[0] );
 	duckSeconds = duckMilliseconds * 0.001f;
 
 	if( duckSeconds > TIME_TO_UNDUCK )
@@ -2595,8 +2595,8 @@ void PM_Duck( void )
 	// correction when standing up, matching Source's ground-relative path.
 	if( bInDuck && pmove->onground != -1 )
 	{
-		pmove->iuser4 &= ~HL2_PM_DUCK_AIR_OFFSET;
-		pmove->iuser4 |= HL2_PM_DUCK_ORIGIN_SHIFTED;
+		pmove->iuser4 &= ~PM_STATE_DUCK_AIR_OFFSET;
+		pmove->iuser4 |= PM_STATE_DUCK_ORIGIN_SHIFTED;
 	}
 
 	// Preserve the existing GoldSrc handling for dead and observer states.
@@ -2667,7 +2667,7 @@ void PM_Duck( void )
 						pmove->vuser2[0] =
 							( TIME_TO_UNDUCK * 1000.0f *
 							( 1.0f - trace.fraction ) ) +
-							( HL2_DUCK_JUMP_TIME_MS -
+							( PLAYER_DUCK_JUMP_TIME_MS -
 							TIME_TO_UNDUCK * 1000.0f );
 					}
 				}
@@ -2676,7 +2676,7 @@ void PM_Duck( void )
 		// UNDUCK (or attempt to...).
 		else
 		{
-			if( pmove->iuser4 & HL2_PM_IN_DUCK_JUMP )
+			if( pmove->iuser4 & PM_STATE_IN_DUCK_JUMP )
 			{
 				if( !( pmove->cmd.buttons & IN_DUCK ) )
 				{
@@ -2689,14 +2689,14 @@ void PM_Duck( void )
 							pmove->vuser2[0] =
 								( TIME_TO_UNDUCK * 1000.0f *
 								( 1.0f - trace.fraction ) ) +
-								( HL2_DUCK_JUMP_TIME_MS -
+								( PLAYER_DUCK_JUMP_TIME_MS -
 								TIME_TO_UNDUCK * 1000.0f );
 						}
 					}
 				}
 				else
 				{
-					pmove->iuser4 &= ~HL2_PM_IN_DUCK_JUMP;
+					pmove->iuser4 &= ~PM_STATE_IN_DUCK_JUMP;
 				}
 			}
 
@@ -3358,7 +3358,7 @@ void PM_Jump( void )
 		pmove->velocity[2] += jump_velocity;
 	}
 
-	// HL2 single-player jump boost. It preserves the direction of the
+	// Single-player jump boost. It preserves the direction of the
 	// input and caps the bonus so repeated jumps cannot accumulate speed.
 	if( !pmove->multiplayer && !didlongjump )
 	{
@@ -3393,8 +3393,8 @@ void PM_Jump( void )
 	// duck-jump window. Duck() consumes this state on the following frame.
 	if( !pmove->multiplayer )
 	{
-		pmove->vuser2[1] = HL2_JUMP_TIME_MS;
-		pmove->iuser4 |= HL2_PM_IN_DUCK_JUMP;
+		pmove->vuser2[1] = PLAYER_JUMP_TIME_MS;
+		pmove->iuser4 |= PM_STATE_IN_DUCK_JUMP;
 	}
 
 	// Flag that we jumped.
@@ -3507,11 +3507,11 @@ void PM_CheckFalling( void )
 				pmove->PM_PlaySound( CHAN_VOICE, "player/pl_fallpain3.wav", 1, ATTN_NORM, 0, PITCH_NORM );
 			}
 
-			if( flImpactVelocity > PLAYER_HL2_LANDING_SAFE_SPEED )
+			if( flImpactVelocity > PLAYER_LANDING_SAFE_SPEED )
 			{
 				fvol = 1.0f;
 			}
-			else if( flImpactVelocity > PLAYER_HL2_LANDING_SAFE_SPEED / 2.0f )
+			else if( flImpactVelocity > PLAYER_LANDING_SAFE_SPEED / 2.0f )
 			{
 				qboolean tfc = false;
 				tfc = atoi( pmove->PM_Info_ValueForKey( pmove->physinfo, "tfc" ) ) == 1 ? true : false;
@@ -3671,15 +3671,15 @@ void PM_DropPunchAngle( vec3_t punchangle )
 
 /*
 ==============
-PM_UpdateHL2MovementSpeed
+PM_UpdateMovementSpeed
 
-Source equivalent: CHL2_Player::HandleSpeedChanges.
+Updates player speed using the current input and movement state.
 This stage selects walk/run/sprint and updates the predicted sprint state.
 Suit-power device accounting happens later in PM_ReduceTimers, matching
-CHL2GameMovement::ReduceTimers.
+Updates shared movement timers.
 ==============
 */
-static void PM_UpdateHL2MovementSpeed( void )
+static void PM_UpdateMovementSpeed( void )
 {
 	float flWalkSpeed;
 	float flNormalSpeed;
@@ -3702,10 +3702,10 @@ static void PM_UpdateHL2MovementSpeed( void )
 	flSprintSpeed = ( pmove->vuser3[2] > 1.0f ) ? pmove->vuser3[2] : 320.0f;
 	flStartMinimum = ( pmove->vuser4[2] >= 0.0f ) ? pmove->vuser4[2] : 10.0f;
 
-	bHasSuit = ( pmove->iuser4 & HL2_PM_HAS_SUIT ) != 0;
-	bWasSprinting = ( pmove->iuser4 & HL2_PM_SPRINTING ) != 0;
+	bHasSuit = ( pmove->iuser4 & PM_STATE_HAS_SUIT ) != 0;
+	bWasSprinting = ( pmove->iuser4 & PM_STATE_SPRINTING ) != 0;
 	bSprinting = bWasSprinting;
-	bWasWalking = ( pmove->iuser4 & HL2_PM_WALKING ) != 0;
+	bWasWalking = ( pmove->iuser4 & PM_STATE_WALKING ) != 0;
 	// The crouched hull remains active until FinishUnDuck clears FL_DUCKING.
 	bFullyDucked = ( pmove->flags & FL_DUCKING ) != 0;
 
@@ -3716,7 +3716,7 @@ static void PM_UpdateHL2MovementSpeed( void )
 		flPower = 100.0f;
 	pmove->fuser4 = flPower;
 
-	// Port of CHL2_Player::CanSprint: sprint must not be walking or fully
+	// Sprinting is unavailable while walking or fully
 	// ducked, and water level must be below fully submerged. The base HL1
 	// game has no suit_no_sprint global state or m_bSprintEnabled override.
 	bCanSprint = !bWasWalking && !bFullyDucked &&
@@ -3740,7 +3740,7 @@ static void PM_UpdateHL2MovementSpeed( void )
 	if( flPower < 0.01f )
 		bSprinting = 0;
 
-	// CHL2_Player::PreThink also stops a manual sprint when fully ducked
+	// Manual sprint is also stopped when fully ducked
 	// on the ground. In Source this is separate from CanSprint().
 	if( bSprinting && bFullyDucked && pmove->onground != -1 )
 		bSprinting = 0;
@@ -3748,7 +3748,7 @@ static void PM_UpdateHL2MovementSpeed( void )
 	// Do not stop sprint just because reserve reached exactly zero.
 	// Source's active device shuts down when the next drain would go below zero.
 
-	// HL2 forces walking when the player has no suit.
+	// Players without a suit are forced to walk.
 	if( bHasSuit )
 	{
 		bWantsWalking = ( pmove->cmd.buttons & IN_WALK ) &&
@@ -3758,7 +3758,7 @@ static void PM_UpdateHL2MovementSpeed( void )
 	{
 		bWantsWalking = 1;
 		bSprinting = 0;
-		pmove->iuser4 &= ~( HL2_PM_SPRINTING | HL2_PM_DEVICE_SPRINT );
+		pmove->iuser4 &= ~( PM_STATE_SPRINTING | PM_STATE_DEVICE_SPRINT );
 		pmove->fuser2 = 0.0f;
 	}
 
@@ -3766,14 +3766,14 @@ static void PM_UpdateHL2MovementSpeed( void )
 		bSprinting = 0;
 
 	if( bSprinting )
-		pmove->iuser4 |= HL2_PM_SPRINTING;
+		pmove->iuser4 |= PM_STATE_SPRINTING;
 	else
-		pmove->iuser4 &= ~HL2_PM_SPRINTING;
+		pmove->iuser4 &= ~PM_STATE_SPRINTING;
 
 	if( bWantsWalking )
-		pmove->iuser4 |= HL2_PM_WALKING;
+		pmove->iuser4 |= PM_STATE_WALKING;
 	else
-		pmove->iuser4 &= ~HL2_PM_WALKING;
+		pmove->iuser4 &= ~PM_STATE_WALKING;
 
 	if( bSprinting )
 		flSelectedSpeed = flSprintSpeed;
@@ -3789,7 +3789,7 @@ static void PM_UpdateHL2MovementSpeed( void )
 ==============
 PM_SuitPowerDrain
 
-Source equivalent: CHL2_Player::SuitPower_Drain.
+Updates suit-power drain while sprinting.
 Power is expressed as percentage points, not a normalized 0..1 value.
 ==============
 */
@@ -3810,7 +3810,7 @@ static int PM_SuitPowerDrain( float flPower )
 ==============
 PM_SuitPowerCharge
 
-Source equivalent: CHL2_Player::SuitPower_Charge.
+Updates suit-power recharge.
 ==============
 */
 static void PM_SuitPowerCharge( float flPower )
@@ -3829,13 +3829,13 @@ Source equivalent: SuitPower_AddDevice(SuitDeviceSprint).
 */
 static void PM_SuitPowerAddSprintDevice( float flDrainRate )
 {
-	if( pmove->iuser4 & HL2_PM_DEVICE_SPRINT )
+	if( pmove->iuser4 & PM_STATE_DEVICE_SPRINT )
 		return;
 
-	if( !( pmove->iuser4 & HL2_PM_HAS_SUIT ) )
+	if( !( pmove->iuser4 & PM_STATE_HAS_SUIT ) )
 		return;
 
-	pmove->iuser4 |= HL2_PM_DEVICE_SPRINT;
+	pmove->iuser4 |= PM_STATE_DEVICE_SPRINT;
 	pmove->fuser2 += flDrainRate;
 }
 
@@ -3849,33 +3849,33 @@ The 10% activation-rate penalty and all-devices-off timestamp are preserved.
 */
 static void PM_SuitPowerRemoveSprintDevice( float flDrainRate )
 {
-	if( !( pmove->iuser4 & HL2_PM_DEVICE_SPRINT ) )
+	if( !( pmove->iuser4 & PM_STATE_DEVICE_SPRINT ) )
 		return;
 
-	if( !( pmove->iuser4 & HL2_PM_HAS_SUIT ) )
+	if( !( pmove->iuser4 & PM_STATE_HAS_SUIT ) )
 		return;
 
 	PM_SuitPowerDrain( flDrainRate * 0.1f );
-	pmove->iuser4 &= ~HL2_PM_DEVICE_SPRINT;
+	pmove->iuser4 &= ~PM_STATE_DEVICE_SPRINT;
 
 	pmove->fuser2 -= flDrainRate;
 	if( pmove->fuser2 < 0.0f )
 		pmove->fuser2 = 0.0f;
 
-	if( !( pmove->iuser4 & HL2_PM_DEVICE_SPRINT ) )
+	if( !( pmove->iuser4 & PM_STATE_DEVICE_SPRINT ) )
 		pmove->fuser1 = pmove->time * 0.001f; // pmove->time is milliseconds; store Source-style seconds.
 }
 
 /*
 ==============
-PM_UpdateHL2SuitPower
+PM_UpdateSuitPower
 
-Source equivalent: CHL2_Player::ReduceTimers + SuitPower_Update.
+Updates player timers and suit-power state.
 This is called from PM_ReduceTimers, which is the GoldSrc equivalent of
-CHL2GameMovement::ReduceTimers and runs after speed selection.
+and runs after speed selection.
 ==============
 */
-static void PM_UpdateHL2SuitPower( void )
+static void PM_UpdateSuitPower( void )
 {
 	float flDrainRate;
 	float flRechargeRate;
@@ -3895,19 +3895,19 @@ static void PM_UpdateHL2SuitPower( void )
 	if( pmove->fuser1 > flCurrentTime + 1.0f )
 		pmove->fuser1 *= 0.001f;
 
-	if( !( pmove->iuser4 & HL2_PM_HAS_SUIT ) )
+	if( !( pmove->iuser4 & PM_STATE_HAS_SUIT ) )
 	{
-		pmove->iuser4 &= ~( HL2_PM_SPRINTING | HL2_PM_DEVICE_SPRINT );
+		pmove->iuser4 &= ~( PM_STATE_SPRINTING | PM_STATE_DEVICE_SPRINT );
 		pmove->fuser2 = 0.0f;
 		return;
 	}
 
-	if( pmove->iuser4 & HL2_PM_SPRINTING )
+	if( pmove->iuser4 & PM_STATE_SPRINTING )
 		PM_SuitPowerAddSprintDevice( flDrainRate );
 	else
 		PM_SuitPowerRemoveSprintDevice( flDrainRate );
 
-	bDeviceActive = ( pmove->iuser4 & HL2_PM_DEVICE_SPRINT ) != 0;
+	bDeviceActive = ( pmove->iuser4 & PM_STATE_DEVICE_SPRINT ) != 0;
 
 	// Source waits until every suit device is off, the reserve is below
 	// 100%, and 0.5 seconds have elapsed since the last device shut down.
@@ -3937,9 +3937,9 @@ static void PM_UpdateHL2SuitPower( void )
 		// shutoff penalty and starts the 0.5-second recharge delay.
 		if( !PM_SuitPowerDrain( flPowerLoad * flFrameTime ) )
 		{
-			if( pmove->iuser4 & HL2_PM_SPRINTING )
+			if( pmove->iuser4 & PM_STATE_SPRINTING )
 			{
-				pmove->iuser4 &= ~HL2_PM_SPRINTING;
+				pmove->iuser4 &= ~PM_STATE_SPRINTING;
 				PM_SuitPowerRemoveSprintDevice( flDrainRate );
 			}
 		}
@@ -3958,7 +3958,19 @@ void PM_CheckParamters( void )
 	float maxspeed;
 	vec3_t v_angle;
 
-	PM_UpdateHL2MovementSpeed();
+	PM_UpdateMovementSpeed();
+	if( ( pmove->flags & FL_FROZEN ) ||
+	    ( pmove->flags & FL_ONTRAIN ) ||
+	    pmove->dead ||
+	    pmove->movetype == MOVETYPE_NONE ||
+	    pmove->movetype == MOVETYPE_NOCLIP )
+	{
+	    pmove->iuser4 |= PM_STATE_MOVEMENT_LOCKED;
+	}
+	else
+	{
+	    pmove->iuser4 &= ~PM_STATE_MOVEMENT_LOCKED;
+	}
 
 	spd = ( pmove->cmd.forwardmove * pmove->cmd.forwardmove ) + ( pmove->cmd.sidemove * pmove->cmd.sidemove ) +
 		( pmove->cmd.upmove * pmove->cmd.upmove );
@@ -4027,7 +4039,7 @@ void PM_CheckParamters( void )
 
 void PM_ReduceTimers( void )
 {
-	PM_UpdateHL2SuitPower();
+	PM_UpdateSuitPower();
 
 	if( pmove->flTimeStepSound > 0 )
 	{
@@ -4086,7 +4098,7 @@ void PM_PlayerMove( qboolean server )
 	pmove->server = server;
 
 	// Set the current command's frame duration before parameter processing.
-	// PM_UpdateHL2MovementSpeed() runs from PM_CheckParamters() and uses
+	// PM_UpdateMovementSpeed() runs from PM_CheckParamters() and uses
 	// frametime to drain or recharge the auxiliary suit reserve.
 	pmove->frametime = pmove->cmd.msec * 0.001f;
 

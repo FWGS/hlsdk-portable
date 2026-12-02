@@ -22,7 +22,7 @@
 #define PLAYER_MAX_SAFE_FALL_SPEED	580// approx 20 feet
 #define DAMAGE_FOR_FALL_SPEED		(float) 100 / ( PLAYER_FATAL_FALL_SPEED - PLAYER_MAX_SAFE_FALL_SPEED )// damage per unit per second.
 #define PLAYER_MIN_BOUNCE_SPEED		173
-#define PLAYER_FALL_PUNCH_THRESHHOLD 303.0f // Source HL2 landing-feedback threshold (600 gravity).
+#define PLAYER_FALL_PUNCH_THRESHHOLD 303.0f // Landing-feedback threshold (600 gravity).
 
 //
 // Player PHYSICS FLAGS bits

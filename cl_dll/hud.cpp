@@ -446,7 +446,7 @@ void CHud::Init( void )
 	Ragdoll_Init();
 	GameInstructor_Init();
 
-	// Register view controls, including the Portal 2 viewmodel bob and lag cvars.
+	// Register view controls, including the viewmodel bob and lag cvars.
 	V_Init();
 
 	CVAR_CREATE( "hud_classautokill", "1", FCVAR_ARCHIVE | FCVAR_USERINFO );		// controls whether or not to suicide immediately on TF class switch

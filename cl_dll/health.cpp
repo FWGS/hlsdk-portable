@@ -42,28 +42,28 @@ DECLARE_MESSAGE( m_Health, Damage )
 
 // Auxiliary power HUD sheet: frame and fill are cropped from one 80x64 sprite.
 static HSPRITE g_hAuxHudSprite = 0;
-// Fades the AUX meter in/out using HL2's 0.4-second suit-power animation.
+// Fades the AUX meter with a 0.4-second visibility transition.
 static float g_flAuxHudVisibility = 0.0f;
 static const wrect_t g_rcAuxHudFrame = { 9, 72, 7, 24 };
 static const wrect_t g_rcAuxHudFill = { 13, 66, 43, 52 };
 
 // Latest client-predicted aux reserve, updated by HUD_PlayerMove.
-float g_flHL2AuxPower = -1.0f;
+float g_flAuxPower = -1.0f;
 // Reserve and PM settings copied from the post-prediction local_state_t result.
-float g_flHL2AuxPowerPostRun = -1.0f;
-float g_flHL2AuxPowerFrom = -1.0f;
-float g_flHL2AuxDrainRate = -1.0f;
-float g_flHL2AuxRechargeRate = -1.0f;
-float g_flHL2AuxStartMinimum = -1.0f;
-int g_iHL2AuxFlagsFrom = 0;
-int g_iHL2AuxFlagsPost = 0;
-int g_iHL2AuxButtons = 0;
-int g_iHL2AuxPMFlagsIn = -1;
-int g_iHL2AuxPMFlagsOut = -1;
-float g_flHL2AuxPMPowerIn = -1.0f;
-float g_flHL2AuxPMPowerOut = -1.0f;
-unsigned int g_iHL2AuxWeaponsFrom = 0;
-unsigned int g_iHL2AuxWeaponsPost = 0;
+float g_flAuxPowerPostRun = -1.0f;
+float g_flAuxPowerFrom = -1.0f;
+float g_flAuxDrainRate = -1.0f;
+float g_flAuxRechargeRate = -1.0f;
+float g_flAuxStartMinimum = -1.0f;
+int g_iAuxFlagsFrom = 0;
+int g_iAuxFlagsPost = 0;
+int g_iAuxButtons = 0;
+int g_iAuxPMFlagsIn = -1;
+int g_iAuxPMFlagsOut = -1;
+float g_flAuxPMPowerIn = -1.0f;
+float g_flAuxPMPowerOut = -1.0f;
+unsigned int g_iAuxWeaponsFrom = 0;
+unsigned int g_iAuxWeaponsPost = 0;
 
 static void AuxPower_EditCommand( void );
 static void AuxPower_CommitCommand( void );
@@ -546,16 +546,16 @@ static void AuxPower_PrintReport( void )
 	gEngfuncs.Con_Printf( "hud_auxpower_snap %d\n",
 		( CVAR_GET_FLOAT( "hud_auxpower_snap" ) != 0.0f ) ? 1 : 0 );
 	gEngfuncs.Con_Printf( "auxpower from %.2f | post-run %.2f | predicted %.2f | entity-state %.2f\n",
-		g_flHL2AuxPowerFrom, g_flHL2AuxPowerPostRun, g_flHL2AuxPower, flNetworkPower );
+		g_flAuxPowerFrom, g_flAuxPowerPostRun, g_flAuxPower, flNetworkPower );
 	gEngfuncs.Con_Printf( "PM flags from 0x%08x -> 0x%08x | buttons 0x%08x\n",
-		g_iHL2AuxFlagsFrom, g_iHL2AuxFlagsPost, g_iHL2AuxButtons );
+		g_iAuxFlagsFrom, g_iAuxFlagsPost, g_iAuxButtons );
 	gEngfuncs.Con_Printf( "client HUD_PlayerMove iuser4 0x%08x -> 0x%08x | fuser4 %.2f -> %.2f\n",
-		(unsigned int)g_iHL2AuxPMFlagsIn, (unsigned int)g_iHL2AuxPMFlagsOut,
-		g_flHL2AuxPMPowerIn, g_flHL2AuxPMPowerOut );
+		(unsigned int)g_iAuxPMFlagsIn, (unsigned int)g_iAuxPMFlagsOut,
+		g_flAuxPMPowerIn, g_flAuxPMPowerOut );
 	gEngfuncs.Con_Printf( "suit bit 0x80000000: client weapondata from 0x%08x -> 0x%08x | HUD bits 0x%08x\n",
-		g_iHL2AuxWeaponsFrom, g_iHL2AuxWeaponsPost, (unsigned int)gHUD.m_iWeaponBits );
+		g_iAuxWeaponsFrom, g_iAuxWeaponsPost, (unsigned int)gHUD.m_iWeaponBits );
 	gEngfuncs.Con_Printf( "PM power rates: drain %.2f | recharge %.2f | sprint minimum %.2f\n",
-		g_flHL2AuxDrainRate, g_flHL2AuxRechargeRate, g_flHL2AuxStartMinimum );
+		g_flAuxDrainRate, g_flAuxRechargeRate, g_flAuxStartMinimum );
 	gEngfuncs.Con_Printf( "// anchor: health HUD cross/number; X/Y are HUD-space offsets\n" );
 	gEngfuncs.Con_Printf( "// battery bounds: %d x %d screen pixels; scale: 1.0\n",
 		width, height );
@@ -721,7 +721,7 @@ static void DrawAuxPowerMeter( float flPower )
 	int iEmptyWidth;
 	int iFillAlpha, iFrameAlpha;
 	wrect_t rcFill;
-	bool bSprinting = ( g_iHL2AuxFlagsPost & HL2_PM_SPRINTING ) != 0;
+	bool bSprinting = ( g_iAuxFlagsPost & PM_STATE_SPRINTING ) != 0;
 
 	// Do not treat an uninitialized prediction value as an empty reserve.
 	if( flPower < 0.0f )
@@ -729,8 +729,8 @@ static void DrawAuxPowerMeter( float flPower )
 	else if( flPower > 100.0f )
 		flPower = 100.0f;
 
-	// HL2 hides the suit-power display at full charge and shows it once
-	// any suit device has consumed power. Its HUD animation fades over 0.4s.
+	// Keep the meter hidden at full charge; show it once a suit device uses power.
+	// Its visibility animation fades over 0.4 seconds.
 	float flVisibilityStep = gHUD.m_flTimeDelta / 0.4f;
 	if( flVisibilityStep < 0.0f )
 		flVisibilityStep = 0.0f;
@@ -1028,8 +1028,8 @@ int CHudHealth::Draw( float flTime )
 		// Use the post-prediction local state, which contains the
 		// movement DLL's final fuser4 value for this user command.
 		// The established AUX POWER sprite meter is intentionally unchanged.
-		float flAuxPower = ( g_flHL2AuxPowerPostRun >= 0.0f ) ?
-			g_flHL2AuxPowerPostRun : g_flHL2AuxPower;
+		float flAuxPower = ( g_flAuxPowerPostRun >= 0.0f ) ?
+			g_flAuxPowerPostRun : g_flAuxPower;
 		DrawAuxPowerMeter( flAuxPower );
 	}
 	else

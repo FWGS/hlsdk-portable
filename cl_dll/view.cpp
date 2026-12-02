@@ -14,6 +14,8 @@
 #include "usercmd.h"
 #include "const.h"
 
+extern int g_iAuxFlagsPost;
+
 #include "entity_state.h"
 #include "cl_entity.h"
 #include "ref_params.h"
@@ -107,10 +109,10 @@ cvar_t	*v_centerspeed;
 cvar_t	*cl_waterdist;
 cvar_t	*cl_chasedist;
 
-// Portal 2 viewmodel effect controls.
+// Viewmodel bob and lag controls.
 
-static cvar_t *cl_hl2_viewmodel_bob;
-static cvar_t *cl_hl2_viewmodel_lag;
+static cvar_t *cl_viewmodel_bob;
+static cvar_t *cl_viewmodel_lag;
 
 // Independent first-person camera movement controls.
 static cvar_t *cl_camera_bob;
@@ -199,26 +201,26 @@ void V_InterpolateAngles( float *start, float *end, float *output, float frac )
 /*
 =============================================================================
 
-PORTAL 2 VIEWMODEL BOB AND LAG BACKPORT
+FIRST-PERSON VIEWMODEL BOB AND LAG
 
-Backported from Portal 2's:
-  CBasePortalCombatWeapon::CalcViewmodelBob
-  CBasePortalCombatWeapon::AddViewmodelBob
-  CBaseViewModel::CalcViewModelLag
+Reference behavior:
+  combat weapon viewmodel bob calculation
+  combat weapon viewmodel bob application
+  viewmodel lag calculation
 
-The Portal 2 bob cycle, full 3D speed scaling, local-axis rotations, and
-portal-compatible directional viewmodel lag are retained. GoldSrc supplies
+The bob cycle, full 3D speed scaling, local-axis rotations, and
+directional viewmodel lag are retained. GoldSrc supplies
 predicted velocity and time through ref_params_s. GoldSrc has no gravity-
 relative player-up vector, so the vertical bob translation remains world-Z.
 
 =============================================================================
 */
-#define P2_BOB_CYCLE_MAX	0.45f
-#define P2_BOB_UP			0.5f
-#define P2_VIEWMODEL_LAG	1.5f
+#define VIEWMODEL_BOB_CYCLE_MAX	0.45f
+#define VIEWMODEL_BOB_UP			0.5f
+#define VIEWMODEL_LAG	1.5f
 
 // Rotate a direction vector around a normalized local axis. This mirrors
-// MatrixBuildRotationAboutAxis used by Portal 2's weapon bob without requiring
+// Local-axis rotation without requiring
 // Source's VMatrix class in the GoldSrc client DLL.
 static void V_RotateVectorAroundAxis( const vec3_t input, const vec3_t axis, float degrees, vec3_t output )
 {
@@ -237,9 +239,9 @@ static void V_RotateVectorAroundAxis( const vec3_t input, const vec3_t axis, flo
 	output[2] = input[2] * cosine + cross[2] * sine + axis[2] * axisDot * ( 1.0f - cosine );
 }
 
-// Source's three-argument VectorAngles(forward, pseudoup, angles) is not
+// The three-argument VectorAngles(forward, pseudoup, angles) is not
 // available in GoldSrc. This is the same Source mathlib conversion, adapted
-// to GoldSrc's float-array vectors so the Portal 2 local-axis rotation keeps
+// to GoldSrc's float-array vectors so the the reference implementation local-axis rotation keeps
 // its resulting roll instead of discarding it.
 static void V_VectorAnglesWithUp( const vec3_t forward, const vec3_t pseudoup, vec3_t angles )
 {
@@ -278,7 +280,7 @@ static void V_VectorAnglesWithUp( const vec3_t forward, const vec3_t pseudoup, v
 	}
 }
 
-static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_entity_t *view )
+static void V_ApplyViewModelBobAndLag( struct ref_params_s *pparams, cl_entity_t *view )
 {
 	static double bobtime;
 	static float lastbobtime;
@@ -324,8 +326,8 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 		lastViewModel = NULL;
 	}
 
-	// Portal 2 uses the full 3D player velocity and normalizes bob phase against
-	// the active movement max speed, rather than HL2's fixed 320-unit 2D speed.
+	// The viewmodel bob uses the full 3D player velocity and normalizes bob phase against
+	// the active movement max speed, rather than a fixed 320-unit 2D speed.
 	maxSpeed = ( pparams->movevars && pparams->movevars->maxspeed > 0.0f ) ?
 		pparams->movevars->maxspeed : 320.0f;
 	if( pparams->time < lastbobtime )
@@ -343,13 +345,13 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 		bobtime += ( pparams->time - lastbobtime ) * bobOffset;
 		lastbobtime = pparams->time;
 
-		// Portal 2 keeps the Source 0.45-second cycle and half-cycle bob-up.
-		cycle = bobtime - (int)( bobtime / P2_BOB_CYCLE_MAX ) * P2_BOB_CYCLE_MAX;
-		cycle /= P2_BOB_CYCLE_MAX;
-		if( cycle < P2_BOB_UP )
-			cycle = M_PI_F * cycle / P2_BOB_UP;
+		// The bob cycle uses a 0.45-second period and half-cycle bob-up.
+		cycle = bobtime - (int)( bobtime / VIEWMODEL_BOB_CYCLE_MAX ) * VIEWMODEL_BOB_CYCLE_MAX;
+		cycle /= VIEWMODEL_BOB_CYCLE_MAX;
+		if( cycle < VIEWMODEL_BOB_UP )
+			cycle = M_PI_F * cycle / VIEWMODEL_BOB_UP;
 		else
-			cycle = M_PI_F + M_PI_F * ( cycle - P2_BOB_UP ) / ( 1.0f - P2_BOB_UP );
+			cycle = M_PI_F + M_PI_F * ( cycle - VIEWMODEL_BOB_UP ) / ( 1.0f - VIEWMODEL_BOB_UP );
 
 		verticalBob = speed * 0.005f;
 		verticalBob = verticalBob * 0.3f + verticalBob * 0.7f * sin( cycle );
@@ -357,13 +359,13 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 		verticalBob = Q_max( verticalBob, -7.0f );
 
 		// Lateral bob has a cycle twice as long as the vertical cycle.
-		cycle = bobtime - (int)( bobtime / P2_BOB_CYCLE_MAX * 2 ) *
-			P2_BOB_CYCLE_MAX * 2;
-		cycle /= P2_BOB_CYCLE_MAX * 2;
-		if( cycle < P2_BOB_UP )
-			cycle = M_PI_F * cycle / P2_BOB_UP;
+		cycle = bobtime - (int)( bobtime / VIEWMODEL_BOB_CYCLE_MAX * 2 ) *
+			VIEWMODEL_BOB_CYCLE_MAX * 2;
+		cycle /= VIEWMODEL_BOB_CYCLE_MAX * 2;
+		if( cycle < VIEWMODEL_BOB_UP )
+			cycle = M_PI_F * cycle / VIEWMODEL_BOB_UP;
 		else
-			cycle = M_PI_F + M_PI_F * ( cycle - P2_BOB_UP ) / ( 1.0f - P2_BOB_UP );
+			cycle = M_PI_F + M_PI_F * ( cycle - VIEWMODEL_BOB_UP ) / ( 1.0f - VIEWMODEL_BOB_UP );
 
 		lateralBob = speed * 0.005f;
 		lateralBob = lateralBob * 0.3f + lateralBob * 0.7f * sin( cycle );
@@ -372,25 +374,25 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 	}
 
 
-	// Continue with the existing Portal 2 viewmodel bob and lag when a weapon
+	// Continue with the existing viewmodel bob and lag when a weapon
 	// model is available. Camera stride bob above remains independent.
 	if( !view || !view->model )
 		return;
 
 	// Keep the existing tuning cvars for user-config compatibility. 1.0 is
-	// the unscaled Portal 2 bob and lag behavior.
-	bobScale = cl_hl2_viewmodel_bob ? Q_max( 0.0f, cl_hl2_viewmodel_bob->value ) : 1.0f;
+	// the unscaled viewmodel bob and lag behavior.
+	bobScale = cl_viewmodel_bob ? Q_max( 0.0f, cl_viewmodel_bob->value ) : 1.0f;
 	viewVerticalBob = verticalBob * bobScale;
 	viewLateralBob = lateralBob * bobScale;
 
-	// Portal 2 CBasePortalCombatWeapon::AddViewmodelBob. GoldSrc has no
+	// the weapon viewmodel bob translation. GoldSrc has no
 	// gravity-relative player-up vector, so vertical translation stays world-Z.
 	AngleVectors( view->angles, forward, right, up );
 	VectorMA( view->origin, viewVerticalBob * 0.1f, forward, view->origin );
 	view->origin[2] += viewVerticalBob * 0.1f;
 	VectorMA( view->origin, viewLateralBob * 0.8f, right, view->origin );
 
-	// Reproduce Portal 2's ordered local-axis rotations rather than adding
+	// Apply the ordered local-axis rotations rather than adding
 	// Euler offsets directly to the world pitch, yaw, and roll components.
 	rotationAxis[0] = right[1] * up[2] - right[2] * up[1];
 	rotationAxis[1] = right[2] * up[0] - right[0] * up[2];
@@ -417,8 +419,8 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 	VectorCopy( rotated, forward );
 	V_VectorAnglesWithUp( forward, up, view->angles );
 
-	// Portal disables Source's pitch-dependent positional lag correction because
-	// portal transitions can create abrupt pitch changes. Keep directional lag.
+	// Directional lag avoids pitch-dependent positional correction because
+	// transitions can create abrupt pitch changes. Keep directional lag.
 	AngleVectors( view->angles, forward, NULL, NULL );
 	if( !haveLastFacing || lastModelIndex != view->curstate.modelindex ||
 		lastViewModel != view->model || pparams->time < lastViewTime )
@@ -434,13 +436,13 @@ static void V_ApplyPortal2ViewModelBobAndLag( struct ref_params_s *pparams, cl_e
 		VectorSubtract( forward, lastFacing, difference );
 		flSpeed = 5.0f;
 		flDiff = Length( difference );
-		if( flDiff > P2_VIEWMODEL_LAG && P2_VIEWMODEL_LAG > 0.0f )
-			flSpeed *= flDiff / P2_VIEWMODEL_LAG;
+		if( flDiff > VIEWMODEL_LAG && VIEWMODEL_LAG > 0.0f )
+			flSpeed *= flDiff / VIEWMODEL_LAG;
 
 		VectorMA( lastFacing, flSpeed * pparams->frametime, difference, lastFacing );
 		VectorNormalize( lastFacing );
 		VectorScale( difference, -1.0f, negativeDifference );
-		lagScale = cl_hl2_viewmodel_lag ? Q_max( 0.0f, cl_hl2_viewmodel_lag->value ) : 1.0f;
+		lagScale = cl_viewmodel_lag ? Q_max( 0.0f, cl_viewmodel_lag->value ) : 1.0f;
 		VectorMA( view->origin, 5.0f * lagScale, negativeDifference, view->origin );
 		lastViewTime = pparams->time;
 	}
@@ -686,11 +688,17 @@ static void V_ApplyCameraBob( struct ref_params_s *pparams )
 	speed = sqrt( pparams->simvel[0] * pparams->simvel[0] +
 		pparams->simvel[1] * pparams->simvel[1] );
 	speedFraction = Q_min( 1.0f, Q_max( 0.0f, speed / maxSpeed ));
-	// SCP:CB Shake advances at 7 degrees per FPSfactor unit.
-	// This callback exposes velocity, so sprint cadence is inferred from speed.
-	if( speed > 8.0f )
+	// Advance roll timing from directional input, not displacement.
+	// Use the predicted sprint state instead of estimating it from speed.
+	if( !( g_iAuxFlagsPost & PM_STATE_MOVEMENT_LOCKED ) &&
+	    pparams->cmd &&
+		( ( pparams->cmd->buttons &
+			( IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT ) ) != 0 ||
+		  fabs( pparams->cmd->forwardmove ) > 1.0f ||
+		  fabs( pparams->cmd->sidemove ) > 1.0f ) )
 	{
-		sprintScale = ( speedFraction >= 0.85f ) ? 1.5f : 1.0f;
+		sprintScale = ( g_iAuxFlagsPost & PM_STATE_SPRINTING ) ?
+				1.5f : 1.0f;
 		rollPhase += frametime * 70.0f * 7.0f * sprintScale *
 				( M_PI_F / 180.0f );
 		if( rollPhase >= ( 4.0f * M_PI_F ) )
@@ -768,7 +776,7 @@ static void V_ApplyCameraBob( struct ref_params_s *pparams )
 
 	AngleVectors( pparams->viewangles, forward, right, up );
 
-	// SCP:CB MouseLook: roll follows Shake/2 and injury severity.
+	// Injury roll follows half the gait phase and current injury severity.
 	rollOffset = sin( rollPhase * 0.5f ) * 2.5f *
 			Q_min( 3.0f, Q_max( 0.0f, g_flCameraInjurySeverity ) + 0.25f ) *
 			rollScale;
@@ -1270,14 +1278,14 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 		}
 	}
 
-	// Apply synchronized player POV stride bob and Portal 2 weapon bob/lag
+	// Apply synchronized player POV stride bob and viewmodel bob/lag
 	// after the player view and GoldSrc stair/train smoothing are finalized.
 	V_ApplyCameraBob( pparams );
 
 	V_ApplyBloodLossEffects( pparams );
 	V_UpdateTemporalFeedback( pparams );
 
-	V_ApplyPortal2ViewModelBobAndLag( pparams, view );
+	V_ApplyViewModelBobAndLag( pparams, view );
 
 	// Apply the detached weapon's angular offset after bob/lag so the
 	// viewmodel and projected free-aim reticle continue to agree.
@@ -2184,10 +2192,10 @@ void V_Init( void )
 	cl_camera_bob_scale = gEngfuncs.pfnRegisterVariable( "cl_camera_bob_scale", "1.0", FCVAR_ARCHIVE );
 	cl_camera_bob_roll = gEngfuncs.pfnRegisterVariable( "cl_camera_bob_roll", "1.0", FCVAR_ARCHIVE );
 
-	// Portal 2 viewmodel effect controls (legacy cvar names retained).
-	// 1.0 = Portal 2 defaults; 0.0 = disabled.
-	cl_hl2_viewmodel_bob = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_bob", "1.0", FCVAR_ARCHIVE );
-	cl_hl2_viewmodel_lag = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_lag", "1.0", FCVAR_ARCHIVE );
+	// Viewmodel controls (legacy cvar names retained for compatibility).
+	// 1.0 = default behavior; 0.0 = disabled.
+	cl_viewmodel_bob = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_bob", "1.0", FCVAR_ARCHIVE );
+	cl_viewmodel_lag = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_lag", "1.0", FCVAR_ARCHIVE );
 	gEngfuncs.pfnHookUserMsg( "BloodLossState", V_MsgFunc_BloodLossState );
 	gEngfuncs.pfnHookUserMsg( "InjuryState", V_MsgFunc_InjuryState );
 }

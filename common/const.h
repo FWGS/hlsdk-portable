@@ -670,19 +670,20 @@
 #define IN_ALT1			(1<<14)
 #define IN_SCORE			(1<<15)   // Used by client.dll for when scoreboard is held down
 
-// HL2 movement state bits mapped onto unused legacy GoldSrc button slots.
+// Player movement state bits mapped onto unused legacy button slots.
 // Keep usercmd_t's 16-bit button field and the engine protocol unchanged.
 #define IN_SPEED			IN_RUN
 #define IN_WALK			IN_CANCEL
 
-// HL2 movement and suit-power state carried in the player's existing iuser4 field.
-#define HL2_PM_HAS_SUIT			(1 << 0)
-#define HL2_PM_SPRINTING		(1 << 1) // Source m_bNewSprinting
-#define HL2_PM_DEVICE_SPRINT	(1 << 3) // Source m_bitsActiveDevices sprint bit
-#define HL2_PM_WALKING		(1 << 2)
-#define HL2_PM_DUCK_ORIGIN_SHIFTED	(1 << 4) // GoldSrc centered-hull crouch origin offset
-#define HL2_PM_DUCK_AIR_OFFSET		(1 << 5) // Airborne duck eye-position compensation
-#define HL2_PM_IN_DUCK_JUMP		(1 << 6) // Source m_bInDuckJump
+// Player movement and suit-power state carried in the existing iuser4 field.
+#define PM_STATE_HAS_SUIT			(1 << 0)
+#define PM_STATE_SPRINTING		(1 << 1) // Sprinting state
+#define PM_STATE_DEVICE_SPRINT	(1 << 3) // Device-assisted sprint state
+#define PM_STATE_WALKING		(1 << 2)
+#define PM_STATE_DUCK_ORIGIN_SHIFTED	(1 << 4) // Centered-hull crouch origin offset
+#define PM_STATE_DUCK_AIR_OFFSET		(1 << 5) // Airborne duck eye-position compensation
+#define PM_STATE_IN_DUCK_JUMP		(1 << 6) // Duck-jump transition state
+#define PM_STATE_MOVEMENT_LOCKED (1 << 7) // Player movement cannot advance the camera gait
 
 // Break Model Defines
 #define BREAK_TYPEMASK		0x4F

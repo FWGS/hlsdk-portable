@@ -785,7 +785,7 @@ void PlayerPreThink( edict_t *pEntity )
 		const unsigned int uiWeapons = (unsigned int)pPlayer->pev->weapons;
 		const unsigned int uiFlags = (unsigned int)pPlayer->pev->iuser4;
 		const int iSuitState = ( ( uiWeapons & WEAPON_SUIT_MASK ) ? 1 : 0 ) |
-			( ( uiFlags & HL2_PM_HAS_SUIT ) ? 2 : 0 );
+			( ( uiFlags & PM_STATE_HAS_SUIT ) ? 2 : 0 );
 		if( iSuitState != s_iAuxPreSuitState )
 		{
 			ALERT( at_console, "[AUX SERVER] PreThink: weapons=0x%08x iuser4=0x%08x power=%.2f\n",
@@ -817,7 +817,7 @@ void PlayerPostThink( edict_t *pEntity )
 		const unsigned int uiWeapons = (unsigned int)pPlayer->pev->weapons;
 		const unsigned int uiFlags = (unsigned int)pPlayer->pev->iuser4;
 		const int iSuitState = ( ( uiWeapons & WEAPON_SUIT_MASK ) ? 1 : 0 ) |
-			( ( uiFlags & HL2_PM_HAS_SUIT ) ? 2 : 0 );
+			( ( uiFlags & PM_STATE_HAS_SUIT ) ? 2 : 0 );
 		if( iSuitState != s_iAuxPostSuitState )
 		{
 			ALERT( at_console, "[AUX SERVER] PostThink: weapons=0x%08x iuser4=0x%08x power=%.2f\n",
@@ -1825,7 +1825,7 @@ void UpdateClientData( const struct edict_s *ent, int sendweapons, struct client
 	const unsigned int uiClientWeapons = (unsigned int)cd->weapons;
 	const unsigned int uiClientFlags = (unsigned int)cd->iuser4;
 	const int iClientSuitState = ( ( uiClientWeapons & WEAPON_SUIT_MASK ) ? 1 : 0 ) |
-		( ( uiClientFlags & HL2_PM_HAS_SUIT ) ? 2 : 0 );
+		( ( uiClientFlags & PM_STATE_HAS_SUIT ) ? 2 : 0 );
 	if( iClientSuitState != s_iAuxClientDataSuitState )
 	{
 		ALERT( at_console, "[AUX SERVER] ClientData: weapons=0x%08x iuser4=0x%08x power=%.2f\n",

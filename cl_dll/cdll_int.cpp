@@ -182,11 +182,11 @@ char DLLEXPORT HUD_PlayerMoveTexture( char *name )
 	return PM_FindTextureType( name );
 }
 
-extern float g_flHL2AuxPower;
-extern int g_iHL2AuxPMFlagsIn;
-extern int g_iHL2AuxPMFlagsOut;
-extern float g_flHL2AuxPMPowerIn;
-extern float g_flHL2AuxPMPowerOut;
+extern float g_flAuxPower;
+extern int g_iAuxPMFlagsIn;
+extern int g_iAuxPMFlagsOut;
+extern float g_flAuxPMPowerIn;
+extern float g_flAuxPMPowerOut;
 
 void DLLEXPORT HUD_PlayerMove( struct playermove_s *ppmove, int server )
 {
@@ -194,17 +194,17 @@ void DLLEXPORT HUD_PlayerMove( struct playermove_s *ppmove, int server )
 	// modifies it. This is distinct from HUD_PostRunCmd's local_state data.
 	if( !server && ppmove )
 	{
-		g_iHL2AuxPMFlagsIn = ppmove->iuser4;
-		g_flHL2AuxPMPowerIn = ppmove->fuser4;
+		g_iAuxPMFlagsIn = ppmove->iuser4;
+		g_flAuxPMPowerIn = ppmove->fuser4;
 	}
 
 	PM_Move( ppmove, server );
 
 	if( !server && ppmove )
 	{
-		g_iHL2AuxPMFlagsOut = ppmove->iuser4;
-		g_flHL2AuxPMPowerOut = ppmove->fuser4;
-		g_flHL2AuxPower = ppmove->fuser4;
+		g_iAuxPMFlagsOut = ppmove->iuser4;
+		g_flAuxPMPowerOut = ppmove->fuser4;
+		g_flAuxPower = ppmove->fuser4;
 	}
 }
 
