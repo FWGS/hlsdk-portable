@@ -107,6 +107,8 @@ static float g_flWeaponRecoilSnapback = 8.0f;
 static cvar_t *cl_weapon_recoil;
 static cvar_t *cl_weapon_recoil_scale;
 static cvar_t *cl_weapon_recoil_follow;
+static cvar_t *cl_weapon_recoil_debug;
+static cvar_t *cl_weapon_recoil_test;
 
 static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_entity_t *view );
 
@@ -1308,6 +1310,12 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 	// Source applies viewmodel shake at 10% after weapon bob and lag.
 	gEngfuncs.V_ApplyShake( view->origin, view->angles, 0.1f );
 
+	// Always publish the final viewmodel transform to the GoldSrc entity state.
+	// Do not tie recoil visibility to the optional viewmodel-bob cvar.
+	VectorCopy( view->origin, view->curstate.origin );
+	VectorCopy( view->origin, view->latched.prevorigin );
+	VectorCopy( view->angles, view->curstate.angles );
+	VectorCopy( view->angles, view->latched.prevangles );
 
 	// Store off v_angles before munging for third person
 	v_angles = pparams->viewangles;
@@ -2208,6 +2216,12 @@ void V_ApplyWeaponRecoil( float pitch, float yaw, float roll,
 		Q_max( -1.5f, g_vecWeaponRecoilTargetOffset[2] + up * scale ));
 
 	g_flWeaponRecoilSnapback = Q_min( 24.0f, Q_max( 1.0f, snapback ));
+
+	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f )
+	{
+		gEngfuncs.Con_Printf( "[weapon recoil] impulse: pitch %.2f yaw %.2f roll %.2f back %.2f side %.2f up %.2f\n",
+			pitch * scale, yaw * scale, roll * scale, back * scale, side * scale, up * scale );
+	}
 }
 
 /*
@@ -2223,6 +2237,7 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 {
 	static int lastModelIndex = -1;
 	static model_t *lastViewModel = NULL;
+	static int debugReported = 0;
 	float frametime;
 	float targetDecay;
 	float followWeight;
@@ -2244,6 +2259,7 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 		V_ClearWeaponRecoil();
 		lastModelIndex = -1;
 		lastViewModel = NULL;
+		debugReported = 0;
 		return;
 	}
 
@@ -2253,6 +2269,25 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 		V_ClearWeaponRecoil();
 		lastModelIndex = view->curstate.modelindex;
 		lastViewModel = view->model;
+	}
+
+	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f && !debugReported )
+	{
+		gEngfuncs.Con_Printf( "[weapon recoil] viewmodel path active (model index %d)\n",
+			view->curstate.modelindex );
+		debugReported = 1;
+	}
+
+	{
+		static int testWasActive = 0;
+		int testIsActive = ( cl_weapon_recoil_test && cl_weapon_recoil_test->value > 0.5f );
+
+		if( testIsActive && !testWasActive )
+		{
+			gEngfuncs.Con_Printf( "[weapon recoil] TEST impulse triggered\n" );
+			V_ApplyWeaponRecoil( -28.0f, 8.0f, 12.0f, 7.5f, 2.5f, 1.5f, 4.0f );
+		}
+		testWasActive = testIsActive;
 	}
 
 	frametime = Q_min( 0.05f, Q_max( 0.0f, pparams->frametime ));
@@ -2346,6 +2381,8 @@ void V_Init( void )
 	cl_weapon_recoil = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil", "1", FCVAR_ARCHIVE );
 	cl_weapon_recoil_scale = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_scale", "1.0", FCVAR_ARCHIVE );
 	cl_weapon_recoil_follow = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_follow", "16.0", FCVAR_ARCHIVE );
+	cl_weapon_recoil_debug = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_debug", "0", FCVAR_ARCHIVE );
+	cl_weapon_recoil_test = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_test", "0", FCVAR_ARCHIVE );
 	V_ClearWeaponRecoil();
 	gEngfuncs.pfnHookUserMsg( "BloodLossState", V_MsgFunc_BloodLossState );
 	gEngfuncs.pfnHookUserMsg( "InjuryState", V_MsgFunc_InjuryState );
