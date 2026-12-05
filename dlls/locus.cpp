@@ -109,7 +109,7 @@ bool TryCalcLocus_Ratio(CBaseEntity *pLocus, const char *szText, float& result, 
 			if (i >= (int)sizeof(szComponentName))
 			{
 				if (showError)
-					ALERT(at_error, "Locus ratio expression is too long (maximum %d characters): \"%s\"\\n", (int)sizeof(szComponentName) - 1, szText);
+					ALERT(at_error, "Locus ratio expression is too long (maximum %d characters): \"%s\"\n", (int)sizeof(szComponentName) - 1, szText);
 				return false;
 			}
 			strncpy(szComponentName, szText, i);
@@ -591,7 +591,7 @@ static bool ClampToMinMax(CBaseEntity* pLocus, float& fBasis, string_t iszMin, s
 		(hasMin && !std::isfinite(fMin)) ||
 		(hasMax && !std::isfinite(fMax)))
 	{
-		ALERT(at_error, "Non-finite value encountered while clamping a Locus ratio\\n");
+		ALERT(at_error, "Non-finite value encountered while clamping a Locus ratio\n");
 		return false;
 	}
 
@@ -599,7 +599,7 @@ static bool ClampToMinMax(CBaseEntity* pLocus, float& fBasis, string_t iszMin, s
 	{
 		if (fMin > fMax)
 		{
-			ALERT(at_error, "Invalid Locus clamp range: minimum %g exceeds maximum %g\\n", fMin, fMax);
+			ALERT(at_error, "Invalid Locus clamp range: minimum %g exceeds maximum %g\n", fMin, fMax);
 			return false;
 		}
 
@@ -1177,9 +1177,18 @@ bool CCalcVelocityPath::CalcVelocity( CBaseEntity *pLocus, Vector* outVector )
 	{
 		const float len = vecOffs.Length();
 		const int lengthMode = (int)pev->health;
-		if (lengthMode >= 1 && lengthMode <= 3 && (!std::isfinite(len) || len <= 0.0f))
+		float divisor = 1.0f;
+		if (lengthMode == 1)
+			divisor = len;
+		else if (lengthMode == 2)
+			divisor = len * len;
+		else if (lengthMode == 3)
+			divisor = len * len * len;
+
+		// Squaring or cubing a very small length can underflow to zero.
+		if (lengthMode >= 1 && lengthMode <= 3 && (!std::isfinite(divisor) || divisor <= 0.0f))
 		{
-			ALERT(at_warning, "%s \"%s\" cannot apply inverse-length scaling to a zero or invalid vector\\n",
+			ALERT(at_warning, "%s \"%s\" cannot apply inverse-length scaling to a zero or invalid vector\n",
 				STRING(pev->classname), STRING(pev->targetname));
 			return false;
 		}
@@ -1187,13 +1196,9 @@ bool CCalcVelocityPath::CalcVelocity( CBaseEntity *pLocus, Vector* outVector )
 		switch (lengthMode)
 		{
 		case 1:
-			vecOffs /= len;
-			break;
 		case 2:
-			vecOffs /= len*len;
-			break;
 		case 3:
-			vecOffs /= len*len*len;
+			vecOffs /= divisor;
 			break;
 		case 4:
 			vecOffs *= len;
