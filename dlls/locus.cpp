@@ -380,7 +380,9 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 		if (pStartEnt == NULL || pEndEnt == NULL)
 			return;
 		pBeam = CBeam::BeamCreate( STRING(m_iszSprite), m_iWidth );
-		pBeam->EntsInit( pStartEnt->entindex(), pEndEnt->entindex(), m_iStartAttachment, m_iEndAttachment );
+		pBeam->EntsInit( pStartEnt->entindex(), pEndEnt->entindex() );
+		pBeam->SetStartAttachment( m_iStartAttachment );
+		pBeam->SetEndAttachment( m_iEndAttachment );
 		break;
 
 	case 1: // pointent
@@ -394,7 +396,8 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 		if (pEndEnt == NULL)
 			return;
 		pBeam = CBeam::BeamCreate( STRING(m_iszSprite), m_iWidth );
-		pBeam->PointEntInit( vecStartPos, pEndEnt->entindex(), m_iEndAttachment );
+		pBeam->PointEntInit( vecStartPos, pEndEnt->entindex() );
+		pBeam->SetEndAttachment( m_iEndAttachment );
 		break;
 	case 2: // points
 		if (FStringNull(m_iszStart))
@@ -1074,7 +1077,12 @@ bool CCalcSubVelocity::CalcVelocity( CBaseEntity *pLocus, Vector* outResult )
 bool CCalcSubVelocity::Convert( CBaseEntity *pLocus, Vector vecDir, Vector* outVector )
 {
 	if (pev->spawnflags & SF_CALCVELOCITY_NORMALIZE)
-		vecDir.NormalizeInPlace();
+	{
+		const float length = vecDir.Length();
+		if (!std::isfinite(length) || length <= 0.0f)
+			return false;
+		vecDir = vecDir / length;
+	}
 	
 	float fRatio = 1;
 	if (m_iszFactor) {
@@ -1165,7 +1173,7 @@ bool CCalcVelocityPath::CalcVelocity( CBaseEntity *pLocus, Vector* outVector )
 	case 0:
 		if (!TryCalcLocus_Position( this, pLocus, STRING(pev->netname), vecOffs ))
 			return false;
-		vecOffs -= vecStart;
+ 		vecOffs = vecOffs - vecStart;
 		break;
 	case 1:
 		if (!TryCalcLocus_Velocity( this, pLocus, STRING(pev->netname), vecOffs ))
@@ -1199,15 +1207,15 @@ bool CCalcVelocityPath::CalcVelocity( CBaseEntity *pLocus, Vector* outVector )
 		case 1:
 		case 2:
 		case 3:
-			vecOffs /= divisor;
+			vecOffs = vecOffs / divisor;
 			break;
 		case 4:
-			vecOffs *= len;
+			vecOffs = vecOffs * len;
 			break;
 		}
 	}
 
-	vecOffs *= fFactor;
+	vecOffs = vecOffs * fFactor;
 
 	if (pev->frags)
 	{
