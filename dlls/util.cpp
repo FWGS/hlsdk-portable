@@ -538,6 +538,19 @@ CBaseEntity *UTIL_FindEntityByTargetname( CBaseEntity *pStartEntity, const char 
 	return UTIL_FindEntityByString( pStartEntity, "targetname", szName );
 }
 
+CBaseEntity *UTIL_FindEntityByTargetname( CBaseEntity *pStartEntity, const char *szName, CBaseEntity *pActivator )
+{
+	if (UTIL_TargetnameIsActivator(szName))
+		return (pActivator && (pStartEntity == NULL || pActivator->eoffset() > pStartEntity->eoffset())) ? pActivator : NULL;
+	if (UTIL_IsPlayerReference(szName))
+	{
+		CBaseEntity *pPlayer = (pActivator && (pActivator->pev->flags & FL_CLIENT)) ? pActivator : NULL;
+		for (int i = 1; !pPlayer && i <= gpGlobals->maxClients; ++i) pPlayer = UTIL_PlayerByIndex(i);
+		return (pPlayer && (pStartEntity == NULL || pPlayer->eoffset() > pStartEntity->eoffset())) ? pPlayer : NULL;
+	}
+	return UTIL_FindEntityByTargetname(pStartEntity, szName);
+}
+
 CBaseEntity *UTIL_FindEntityGeneric( const char *szWhatever, Vector &vecSrc, float flRadius )
 {
 	CBaseEntity *pEntity = NULL;
@@ -561,6 +574,9 @@ CBaseEntity *UTIL_FindEntityGeneric( const char *szWhatever, Vector &vecSrc, flo
 	return pEntity;
 }
 
+bool UTIL_IsPlayerReference(const char *name) { return name != NULL && FStrEq(name, "*player"); }
+bool UTIL_TargetnameIsActivator(const char *name) { return name != NULL && (FStrEq(name, "*locus") || FStrEq(name, "!activator")); }
+bool UTIL_TargetnameIsActivator(string_t name) { return !FStringNull(name) && UTIL_TargetnameIsActivator(STRING(name)); }
 // returns a CBaseEntity pointer to a player by index.  Only returns if the player is spawned and connected
 // otherwise returns NULL
 // Index is 1 based
@@ -1350,6 +1366,20 @@ void UTIL_StringToVector( float *pVector, const char *pString )
 	}
 }
 
+// Featureful-compatible vectors with optional random range: A .. B.
+void UTIL_StringToRandomVector(float *pVector, const char *pString)
+{
+	if (!pVector) return;
+	pVector[0] = pVector[1] = pVector[2] = 0.0f;
+	if (!pString || !*pString) return;
+	float a[3] = {0.0f, 0.0f, 0.0f};
+	if (sscanf(pString, " %f %f %f", &a[0], &a[1], &a[2]) != 3) return;
+	const char *range = strstr(pString, "..");
+	if (!range) { pVector[0]=a[0]; pVector[1]=a[1]; pVector[2]=a[2]; return; }
+	float b[3] = {0.0f, 0.0f, 0.0f};
+	if (sscanf(range + 2, " %f %f %f", &b[0], &b[1], &b[2]) != 3) { pVector[0]=a[0]; pVector[1]=a[1]; pVector[2]=a[2]; return; }
+	for (int i = 0; i < 3; ++i) pVector[i] = RANDOM_FLOAT(a[i], b[i]);
+}
 void UTIL_StringToIntArray( int *pVector, int count, const char *pString )
 {
 	char *pstr, *pfront, tempString[128];

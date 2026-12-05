@@ -112,6 +112,7 @@ typedef void(CBaseEntity::*USEPTR)( CBaseEntity *pActivator, CBaseEntity *pCalle
 #define	CLASS_BARNACLE			99 // special because no one pays attention to it, and it eats a wide cross-section of creatures.
 
 class CBaseEntity;
+class CBaseAnimating;
 class CBaseToggle;
 class CBaseMonster;
 class CBasePlayerItem;
@@ -329,6 +330,11 @@ public:
 	}
 #endif
 	// virtual functions used by a few classes
+	// Featureful-inspired Locus hooks for map-authored calculations.
+	virtual bool CalcPosition( CBaseEntity *pLocus, Vector* outResult ) { *outResult = pev->origin; return true; }
+	virtual bool CalcVelocity( CBaseEntity *pLocus, Vector* outResult ) { *outResult = pev->velocity; return true; }
+	virtual bool CalcRatio( CBaseEntity *pLocus, float* outResult ) { *outResult = 0; return true; }
+	virtual CBaseAnimating *MyAnimatingPointer() { return nullptr; }
 	
 	// used by monsters that are created by the MonsterMaker
 	virtual	void UpdateOwner( void ) { return; };
@@ -470,6 +476,7 @@ public:
 class CBaseAnimating : public CBaseDelay
 {
 public:
+	CBaseAnimating *MyAnimatingPointer() override { return this; }
 	virtual int Save( CSave &save );
 	virtual int Restore( CRestore &restore );
 	static TYPEDESCRIPTION m_SaveData[];

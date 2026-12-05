@@ -459,3 +459,8 @@ To add new build options for your mod, you can add them to `mod_options.txt` fil
 <definition name>=<definition value> # <description>
 ```
 If `definition value` set to `OFF` or `ON`, it will be considered as a boolean value. Otherwise it will be a string. Nor `definition name` nor `definition value` can have whitespace characters.
+
+
+## Advanced map scripting and entity logic
+
+Selected Locus/calculation entities and logic entities from the Half-Life Featureful SDK are integrated into the server DLL. See [the mapper guide](docs/advanced-map-scripting.md), [the FGD fragment](mapping/featureful_advanced_map_logic.fgd), and [third-party notices](THIRD_PARTY_NOTICES.md) for usage and attribution.
