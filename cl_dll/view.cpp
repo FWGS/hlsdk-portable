@@ -108,7 +108,6 @@ static cvar_t *cl_weapon_recoil;
 static cvar_t *cl_weapon_recoil_scale;
 static cvar_t *cl_weapon_recoil_follow;
 static cvar_t *cl_weapon_recoil_debug;
-static cvar_t *cl_weapon_recoil_test;
 
 static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams );
 
@@ -2235,7 +2234,6 @@ entity transform, so it works with built-in and external studio renderers.
 */
 static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 {
-	static int testPoseReported = 0;
 	static float nextDebugTime = 0.0f;
 	float frametime;
 	float targetDecay;
@@ -2251,33 +2249,9 @@ static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 		CL_IsThirdPerson() || pparams->viewentity > pparams->maxclients )
 	{
 		V_ClearWeaponRecoil();
-		testPoseReported = 0;
 		return;
 	}
 
-	// Held camera diagnostic: this directly perturbs the ref parameters the
-	// engine copies into the active render view. It is deliberately separate
-	// from the spring and never modifies the weapon entity.
-	if( cl_weapon_recoil_test && cl_weapon_recoil_test->value > 0.5f )
-	{
-		vec3_t forward, right, up;
-
-		pparams->viewangles[PITCH] -= 12.0f;
-		pparams->viewangles[YAW] += 8.0f;
-		pparams->viewangles[ROLL] += 6.0f;
-		AngleVectors( pparams->viewangles, forward, right, up );
-		VectorMA( pparams->vieworg, -10.0f, forward, pparams->vieworg );
-		VectorMA( pparams->vieworg, 4.0f, right, pparams->vieworg );
-		VectorMA( pparams->vieworg, 3.0f, up, pparams->vieworg );
-
-		if( !testPoseReported )
-		{
-			gEngfuncs.Con_Printf( "[weapon recoil] HELD CAMERA TEST applied to ref_params\n" );
-			testPoseReported = 1;
-		}
-		return;
-	}
-	testPoseReported = 0;
 
 	frametime = Q_min( 0.05f, Q_max( 0.0f, pparams->frametime ));
 	if( frametime > 0.0f )
@@ -2361,8 +2335,7 @@ void V_Init( void )
 	cl_weapon_recoil = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil", "1", FCVAR_ARCHIVE );
 	cl_weapon_recoil_scale = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_scale", "1.0", FCVAR_ARCHIVE );
 	cl_weapon_recoil_follow = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_follow", "16.0", FCVAR_ARCHIVE );
-	cl_weapon_recoil_debug = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_debug", "0", FCVAR_ARCHIVE );
-	cl_weapon_recoil_test = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_test", "0", 0 );
+	cl_weapon_recoil_debug = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_debug", "0", 0 );
 	V_ClearWeaponRecoil();
 	gEngfuncs.pfnHookUserMsg( "BloodLossState", V_MsgFunc_BloodLossState );
 	gEngfuncs.pfnHookUserMsg( "InjuryState", V_MsgFunc_InjuryState );
