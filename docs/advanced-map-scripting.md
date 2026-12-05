@@ -38,7 +38,7 @@ These values are evaluated on demand, allowing effects and logic to follow movin
 
 ## Build and editor setup
 
-The new server sources are registered in `dlls/CMakeLists.txt`; the Waf build already discovers `dlls/*.cpp` automatically. Add `mapping/featureful_advanced_map_logic.fgd` to the main FGD used by your map editor. The fragment relies on the standard Half-Life `Targetname` base class.
+The new server sources are registered in `dlls/CMakeLists.txt`; the Waf build already discovers `dlls/*.cpp` automatically. For mapping, use **`mapping/halflife_featureful.fgd`** as the single Half-Life game FGD in Hammer or Jackhammer. It is a self-contained file: the standard Half-Life 3.0.0.1 definitions are combined with the project's `env_fog` and all 12 advanced map-logic entities. Do not load `mapping/env_fog.fgd` or `mapping/featureful_advanced_map_logic.fgd` separately when using the combined file. The two fragments remain in the repository as modular reference copies.
 
 ## Integration notes
 
