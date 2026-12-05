@@ -59,7 +59,6 @@ extern "C"
 	float vJumpAngles[3];
 }
 
-void V_DropPunchAngle( float frametime, float *ev_punchangle );
 void VectorAngles( const float *forward, float *angles );
 
 #include "r_studioint.h"
@@ -97,7 +96,20 @@ int v_cameraMode = CAM_MODE_FOCUS;
 qboolean v_resetCamera = 1;
 
 vec3_t v_client_aimangles;
-vec3_t g_ev_punchangle;
+
+// Accumulated first-person weapon recoil. Kept separate from shared PMove
+// punch feedback used for damage and movement impacts.
+static vec3_t g_vecWeaponRecoilTargetAngles = { 0.0f, 0.0f, 0.0f };
+static vec3_t g_vecWeaponRecoilCurrentAngles = { 0.0f, 0.0f, 0.0f };
+static vec3_t g_vecWeaponRecoilTargetOffset = { 0.0f, 0.0f, 0.0f };
+static vec3_t g_vecWeaponRecoilCurrentOffset = { 0.0f, 0.0f, 0.0f };
+static float g_flWeaponRecoilSnapback = 8.0f;
+static cvar_t *cl_weapon_recoil;
+static cvar_t *cl_weapon_recoil_scale;
+static cvar_t *cl_weapon_recoil_follow;
+static cvar_t *cl_weapon_recoil_debug;
+
+static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams );
 
 cvar_t	*scr_ofsx;
 cvar_t	*scr_ofsy;
@@ -1179,13 +1191,9 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 		view->origin[2] += 0.5f;
 	}
 
-	// Add in the punchangle, if any
+	// Retain shared movement/damage punch feedback. Weapon recoil is handled
+	// independently on the viewmodel after bob, lag, and free-aim alignment.
 	VectorAdd( pparams->viewangles, pparams->punchangle, pparams->viewangles );
-
-	// Include client side punch, too
-	VectorAdd( pparams->viewangles, (float *)&g_ev_punchangle, pparams->viewangles );
-
-	V_DropPunchAngle( pparams->frametime, (float *)&g_ev_punchangle );
 
 	// smooth out stair step ups
 #if 1
@@ -1287,8 +1295,8 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 
 	V_ApplyViewModelBobAndLag( pparams, view );
 
-	// Apply the detached weapon's angular offset after bob/lag so the
-	// viewmodel and projected free-aim reticle continue to agree.
+	// Apply free-aim alignment before cosmetic recoil. The reticle continues
+	// to represent the aim point while the weapon model kicks independently.
 	const float freeAimBlend = IN_FreeAimGetBlend();
 	if( freeAimBlend > 0.001f )
 	{
@@ -1296,9 +1304,17 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 		view->angles[PITCH] -= IN_FreeAimGetPitch();
 	}
 
+	V_ApplyWeaponRecoilToView( pparams );
+
 	// Source applies viewmodel shake at 10% after weapon bob and lag.
 	gEngfuncs.V_ApplyShake( view->origin, view->angles, 0.1f );
 
+	// Always publish the final viewmodel transform to the GoldSrc entity state.
+	// Do not tie recoil visibility to the optional viewmodel-bob cvar.
+	VectorCopy( view->origin, view->curstate.origin );
+	VectorCopy( view->origin, view->latched.prevorigin );
+	VectorCopy( view->angles, view->curstate.angles );
+	VectorCopy( view->angles, view->latched.prevangles );
 
 	// Store off v_angles before munging for third person
 	v_angles = pparams->viewangles;
@@ -2144,30 +2160,148 @@ void DLLEXPORT V_CalcRefdef( struct ref_params_s *pparams )
 
 /*
 =============
-V_DropPunchAngle
+V_ClearWeaponRecoil
 
+Reset cosmetic weapon recoil when the viewmodel is unavailable or changes.
 =============
 */
-void V_DropPunchAngle( float frametime, float *ev_punchangle )
+static void V_ClearWeaponRecoil( void )
 {
-	float len;
-
-	len = VectorNormalize( ev_punchangle );
-	len -= ( 10.0f + len * 0.5f ) * (float)frametime;
-	len = Q_max( len, 0.0f );
-	VectorScale( ev_punchangle, len, ev_punchangle );
+	VectorClear( g_vecWeaponRecoilTargetAngles );
+	VectorClear( g_vecWeaponRecoilCurrentAngles );
+	VectorClear( g_vecWeaponRecoilTargetOffset );
+	VectorClear( g_vecWeaponRecoilCurrentOffset );
+	g_flWeaponRecoilSnapback = 8.0f;
 }
 
 /*
 =============
-V_PunchAxis
+V_ApplyWeaponRecoil
 
-Client side punch effect
+Add a weapon-specific recoil impulse.
+Angles are viewmodel degrees. Translation values are GoldSrc world units:
+back moves opposite the weapon's forward axis, side follows its right axis,
+and up follows its up axis. Snapback is the target-return rate in 1/seconds.
 =============
 */
-void V_PunchAxis( int axis, float punch )
+void V_ApplyWeaponRecoil( float pitch, float yaw, float roll,
+	float back, float side, float up, float snapback )
 {
-	g_ev_punchangle[axis] = punch;
+	float scale;
+
+	if( !cl_weapon_recoil || cl_weapon_recoil->value <= 0.0f )
+		return;
+
+	scale = cl_weapon_recoil_scale ?
+		Q_min( 3.0f, Q_max( 0.0f, cl_weapon_recoil_scale->value )) : 1.0f;
+
+	if( scale <= 0.0f )
+		return;
+
+	// Accumulate impulses instead of replacing the previous shot's recoil.
+	// Limits keep long automatic bursts from turning the viewmodel over.
+	g_vecWeaponRecoilTargetAngles[0] = Q_min( 12.0f,
+		Q_max( -28.0f, g_vecWeaponRecoilTargetAngles[0] + pitch * scale ));
+	g_vecWeaponRecoilTargetAngles[1] = Q_min( 10.0f,
+		Q_max( -10.0f, g_vecWeaponRecoilTargetAngles[1] + yaw * scale ));
+	g_vecWeaponRecoilTargetAngles[2] = Q_min( 14.0f,
+		Q_max( -14.0f, g_vecWeaponRecoilTargetAngles[2] + roll * scale ));
+
+	g_vecWeaponRecoilTargetOffset[0] = Q_min( 7.5f,
+		Q_max( 0.0f, g_vecWeaponRecoilTargetOffset[0] + back * scale ));
+	g_vecWeaponRecoilTargetOffset[1] = Q_min( 2.5f,
+		Q_max( -2.5f, g_vecWeaponRecoilTargetOffset[1] + side * scale ));
+	g_vecWeaponRecoilTargetOffset[2] = Q_min( 1.5f,
+		Q_max( -1.5f, g_vecWeaponRecoilTargetOffset[2] + up * scale ));
+
+	g_flWeaponRecoilSnapback = Q_min( 24.0f, Q_max( 1.0f, snapback ));
+
+	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f )
+	{
+		gEngfuncs.Con_Printf( "[weapon recoil] impulse: pitch %.2f yaw %.2f roll %.2f back %.2f side %.2f up %.2f\n",
+			pitch * scale, yaw * scale, roll * scale, back * scale, side * scale, up * scale );
+	}
+}
+
+/*
+=============
+V_ApplyWeaponRecoilToView
+
+Frame-rate-independent two-stage recovery for weapon recoil. The spring is
+applied to the actual first-person view origin and angles, not the viewmodel
+entity transform, so it works with built-in and external studio renderers.
+=============
+*/
+static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
+{
+	static float nextDebugTime = 0.0f;
+	float frametime;
+	float targetDecay;
+	float followWeight;
+	float followRate;
+	int i;
+
+	if( !pparams )
+		return;
+
+	if( !cl_weapon_recoil || cl_weapon_recoil->value <= 0.0f ||
+		pparams->health <= 0 || pparams->spectator || pparams->intermission ||
+		CL_IsThirdPerson() || pparams->viewentity > pparams->maxclients )
+	{
+		V_ClearWeaponRecoil();
+		return;
+	}
+
+
+	frametime = Q_min( 0.05f, Q_max( 0.0f, pparams->frametime ));
+	if( frametime > 0.0f )
+	{
+		targetDecay = expf( -g_flWeaponRecoilSnapback * frametime );
+		followRate = cl_weapon_recoil_follow ?
+			Q_min( 40.0f, Q_max( 1.0f, cl_weapon_recoil_follow->value )) : 16.0f;
+		followWeight = 1.0f - expf( -followRate * frametime );
+
+		for( i = 0; i < 3; i++ )
+		{
+			g_vecWeaponRecoilTargetAngles[i] *= targetDecay;
+			g_vecWeaponRecoilTargetOffset[i] *= targetDecay;
+
+			g_vecWeaponRecoilCurrentAngles[i] +=
+				( g_vecWeaponRecoilTargetAngles[i] -
+				  g_vecWeaponRecoilCurrentAngles[i] ) * followWeight;
+			g_vecWeaponRecoilCurrentOffset[i] +=
+				( g_vecWeaponRecoilTargetOffset[i] -
+				  g_vecWeaponRecoilCurrentOffset[i] ) * followWeight;
+		}
+	}
+
+	// Apply the spring to the actual first-person camera angles. Unlike the
+	// viewmodel entity transform, these are consumed directly by the renderer
+	// as the final player view and produce visible recoil on all studio paths.
+	pparams->viewangles[PITCH] += g_vecWeaponRecoilCurrentAngles[0];
+	pparams->viewangles[YAW] += g_vecWeaponRecoilCurrentAngles[1];
+	pparams->viewangles[ROLL] += g_vecWeaponRecoilCurrentAngles[2];
+
+	// Apply the profile's positional kick in camera-local axes. This is kept
+	// modest and decays through the same spring as the angular recoil.
+	{
+		vec3_t forward, right, up;
+		AngleVectors( pparams->viewangles, forward, right, up );
+		VectorMA( pparams->vieworg, -g_vecWeaponRecoilCurrentOffset[0], forward, pparams->vieworg );
+		VectorMA( pparams->vieworg,  g_vecWeaponRecoilCurrentOffset[1], right, pparams->vieworg );
+		VectorMA( pparams->vieworg,  g_vecWeaponRecoilCurrentOffset[2], up, pparams->vieworg );
+	}
+
+	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f &&
+		pparams->time >= nextDebugTime )
+	{
+		gEngfuncs.Con_Printf( "[weapon recoil] camera dt %.4f target %.2f %.2f %.2f current %.2f %.2f %.2f final view %.2f %.2f %.2f\n",
+			frametime,
+			g_vecWeaponRecoilTargetAngles[0], g_vecWeaponRecoilTargetAngles[1], g_vecWeaponRecoilTargetAngles[2],
+			g_vecWeaponRecoilCurrentAngles[0], g_vecWeaponRecoilCurrentAngles[1], g_vecWeaponRecoilCurrentAngles[2],
+			pparams->viewangles[PITCH], pparams->viewangles[YAW], pparams->viewangles[ROLL] );
+		nextDebugTime = pparams->time + 0.5f;
+	}
 }
 
 /*
@@ -2196,6 +2330,13 @@ void V_Init( void )
 	// 1.0 = default behavior; 0.0 = disabled.
 	cl_viewmodel_bob = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_bob", "1.0", FCVAR_ARCHIVE );
 	cl_viewmodel_lag = gEngfuncs.pfnRegisterVariable( "cl_hl2_viewmodel_lag", "1.0", FCVAR_ARCHIVE );
+
+	// Accumulated first-person weapon recoil controls.
+	cl_weapon_recoil = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil", "1", FCVAR_ARCHIVE );
+	cl_weapon_recoil_scale = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_scale", "1.0", FCVAR_ARCHIVE );
+	cl_weapon_recoil_follow = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_follow", "16.0", FCVAR_ARCHIVE );
+	cl_weapon_recoil_debug = gEngfuncs.pfnRegisterVariable( "cl_weapon_recoil_debug", "0", 0 );
+	V_ClearWeaponRecoil();
 	gEngfuncs.pfnHookUserMsg( "BloodLossState", V_MsgFunc_BloodLossState );
 	gEngfuncs.pfnHookUserMsg( "InjuryState", V_MsgFunc_InjuryState );
 }

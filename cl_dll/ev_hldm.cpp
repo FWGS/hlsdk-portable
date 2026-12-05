@@ -31,6 +31,7 @@
 #include "event_args.h"
 #include "ragdoll.h"
 #include "in_defs.h"
+#include "view.h"
 
 #include <string.h>
 
@@ -43,7 +44,6 @@ static int g_tracerCount[32];
 
 extern "C" char PM_FindTextureType( char *name );
 
-void V_PunchAxis( int axis, float punch );
 void VectorAngles( const float *forward, float *angles );
 
 extern cvar_t *cl_lw;
@@ -516,11 +516,11 @@ static void EV_FireGlock_Impl( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( empty ? GLOCK_SHOOT_EMPTY : GLOCK_SHOOT, 0 );
 
-		// HL2's pistol resets accumulated view punch on every shot,
-		// then applies a small randomized kick instead of stacking recoil.
-		V_PunchAxis( 0, -gEngfuncs.pfnRandomFloat( 0.25f, 0.5f ) );
-		V_PunchAxis( 1, gEngfuncs.pfnRandomFloat( -0.6f, 0.6f ) );
-		V_PunchAxis( 2, 0.0f );
+		// A short, sharp viewmodel impulse gives the pistol a restrained kick.
+		V_ApplyWeaponRecoil( -2.5f,
+			gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ),
+			gEngfuncs.pfnRandomFloat( -0.55f, 0.55f ),
+			1.25f, gEngfuncs.pfnRandomFloat( -0.12f, 0.12f ), 0.05f, 10.0f );
 	}
 
 	EV_GetDefaultShellInfo( args, origin, velocity, ShellVelocity, ShellOrigin, forward, right, up, 20, -12, 4 );
@@ -582,7 +582,10 @@ void EV_FireShotGunDouble( event_args_t *args )
 		// Add muzzle flash to current weapon model
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( SHOTGUN_FIRE2, 0 );
-		V_PunchAxis( 0, -10.0 );
+		V_ApplyWeaponRecoil( -8.0f,
+			gEngfuncs.pfnRandomFloat( -0.65f, 0.65f ),
+			gEngfuncs.pfnRandomFloat( -1.8f, 1.8f ),
+			4.0f, gEngfuncs.pfnRandomFloat( -0.4f, 0.4f ), 0.16f, 6.0f );
 	}
 
 	for( j = 0; j < 2; j++ )
@@ -637,7 +640,10 @@ void EV_FireShotGunSingle( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( SHOTGUN_FIRE, 0 );
 
-		V_PunchAxis( 0, -5.0 );
+		V_ApplyWeaponRecoil( -5.0f,
+			gEngfuncs.pfnRandomFloat( -0.5f, 0.5f ),
+			gEngfuncs.pfnRandomFloat( -1.2f, 1.2f ),
+			2.6f, gEngfuncs.pfnRandomFloat( -0.25f, 0.25f ), 0.1f, 7.0f );
 	}
 
 	EV_GetDefaultShellInfo( args, origin, velocity, ShellVelocity, ShellOrigin, forward, right, up, 32, -12, 6 );
@@ -694,7 +700,10 @@ void EV_FireMP5( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( MP5_FIRE1 + gEngfuncs.pfnRandomLong( 0, 2 ), 0 );
 
-		V_PunchAxis( 0, gEngfuncs.pfnRandomFloat( -2, 2 ) );
+		V_ApplyWeaponRecoil( -1.1f,
+			gEngfuncs.pfnRandomFloat( -0.12f, 0.12f ),
+			gEngfuncs.pfnRandomFloat( -0.18f, 0.18f ),
+			0.6f, gEngfuncs.pfnRandomFloat( -0.04f, 0.04f ), 0.02f, 7.5f );
 	}
 
 	EV_GetDefaultShellInfo( args, origin, velocity, ShellVelocity, ShellOrigin, forward, right, up, 20, -12, 4 );
@@ -730,7 +739,10 @@ void EV_FireMP52( event_args_t *args )
 	if( EV_IsLocal( idx ) )
 	{
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( MP5_LAUNCH, 0 );
-		V_PunchAxis( 0, -10 );
+		V_ApplyWeaponRecoil( -5.5f,
+			gEngfuncs.pfnRandomFloat( -0.45f, 0.45f ),
+			gEngfuncs.pfnRandomFloat( -0.9f, 0.9f ),
+			3.0f, gEngfuncs.pfnRandomFloat( -0.25f, 0.25f ), 0.1f, 7.0f );
 	}
 
 	switch( gEngfuncs.pfnRandomLong( 0, 1 ) )
@@ -778,7 +790,10 @@ void EV_FirePython( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( PYTHON_FIRE1, multiplayer ? 1 : 0 );
 
-		V_PunchAxis( 0, -10.0 );
+		V_ApplyWeaponRecoil( -7.0f,
+			gEngfuncs.pfnRandomFloat( -0.75f, 0.75f ),
+			gEngfuncs.pfnRandomFloat( -1.8f, 1.8f ),
+			3.2f, gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ), 0.15f, 6.5f );
 	}
 
 	switch( gEngfuncs.pfnRandomLong( 0, 1 ) )
@@ -893,7 +908,10 @@ void EV_FireGauss( event_args_t *args )
 
 	if( EV_IsLocal( idx ) )
 	{
-		V_PunchAxis( 0.0f, -2.0f );
+		V_ApplyWeaponRecoil( -3.0f,
+			gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ),
+			gEngfuncs.pfnRandomFloat( -0.65f, 0.65f ),
+			2.0f, gEngfuncs.pfnRandomFloat( -0.15f, 0.15f ), 0.08f, 8.0f );
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( GAUSS_FIRE2, 0 );
 
 		if( m_fPrimaryFire == false )
@@ -1315,7 +1333,10 @@ void EV_FireCrossbow( event_args_t *args )
 		else
 			gEngfuncs.pEventAPI->EV_WeaponAnimation( CROSSBOW_FIRE3, 0 );
 
-		V_PunchAxis( 0.0f, -2.0f );
+		V_ApplyWeaponRecoil( -2.0f,
+			gEngfuncs.pfnRandomFloat( -0.2f, 0.2f ),
+			gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ),
+			1.5f, gEngfuncs.pfnRandomFloat( -0.1f, 0.1f ), 0.04f, 8.0f );
 	}
 }
 //======================
@@ -1355,7 +1376,10 @@ void EV_FireRpg( event_args_t *args )
 	{
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( RPG_FIRE2, 0 );
 
-		V_PunchAxis( 0, -5.0 );
+		V_ApplyWeaponRecoil( -6.0f,
+			gEngfuncs.pfnRandomFloat( -0.5f, 0.5f ),
+			gEngfuncs.pfnRandomFloat( -1.1f, 1.1f ),
+			3.5f, gEngfuncs.pfnRandomFloat( -0.25f, 0.25f ), 0.12f, 6.5f );
 	}
 }
 //======================
@@ -1595,7 +1619,10 @@ void EV_HornetGunFire( event_args_t *args )
 	//Only play the weapon anims if I shot it.
 	if( EV_IsLocal( idx ) )
 	{
-		V_PunchAxis( 0, gEngfuncs.pfnRandomLong( 0, 2 ) );
+		V_ApplyWeaponRecoil( -0.8f,
+			gEngfuncs.pfnRandomFloat( -0.25f, 0.25f ),
+			gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ),
+			0.35f, gEngfuncs.pfnRandomFloat( -0.08f, 0.08f ), 0.02f, 12.0f );
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( HGUN_SHOOT, 0 );
 	}
 
