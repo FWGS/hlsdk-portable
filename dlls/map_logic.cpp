@@ -131,7 +131,7 @@ public:
 		if (!valueSuccess || !compareValueSuccess)
 		{
 			if (m_onFail)
-				FireTargets(STRING(m_onFail), pActivator, this);
+				FireTargets(STRING(m_onFail), pActivator, this, USE_TOGGLE, 0);
 			return;
 		}
 
@@ -141,28 +141,28 @@ public:
 		{
 			bool passed = IsComparisonPassed(compareResult);
 			if (passed && m_onComparisonPass) {
-				FireTargets(STRING(m_onComparisonPass), pActivator, this);
+				FireTargets(STRING(m_onComparisonPass), pActivator, this, USE_TOGGLE, 0);
 			}
 			if (!passed && m_onComparisonFail) {
-				FireTargets(STRING(m_onComparisonFail), pActivator, this);
+				FireTargets(STRING(m_onComparisonFail), pActivator, this, USE_TOGGLE, 0);
 			}
 		}
 
 		if (compareResult == 0 && m_onEqual)
 		{
-			FireTargets(STRING(m_onEqual), pActivator, this);
+			FireTargets(STRING(m_onEqual), pActivator, this, USE_TOGGLE, 0);
 		}
 		if (compareResult != 0 && m_onNotEqual)
 		{
-			FireTargets(STRING(m_onNotEqual), pActivator, this);
+			FireTargets(STRING(m_onNotEqual), pActivator, this, USE_TOGGLE, 0);
 		}
 		if (compareResult < 0 && m_onLessThan)
 		{
-			FireTargets(STRING(m_onLessThan), pActivator, this);
+			FireTargets(STRING(m_onLessThan), pActivator, this, USE_TOGGLE, 0);
 		}
 		if (compareResult > 0 && m_onGreaterThan)
 		{
-			FireTargets(STRING(m_onGreaterThan), pActivator, this);
+			FireTargets(STRING(m_onGreaterThan), pActivator, this, USE_TOGGLE, 0);
 		}
 	}
 
@@ -376,7 +376,7 @@ void CTriggerEntityIterator::Use(CBaseEntity *pActivator, CBaseEntity *pCaller, 
 
 	if (!FStringNull(m_triggerAfterRun))
 	{
-		FireTargets(STRING(m_triggerAfterRun), pActivator, this);
+		FireTargets(STRING(m_triggerAfterRun), pActivator, this, USE_TOGGLE, 0);
 	}
 
 	if (m_maxRuns > 0)
@@ -415,5 +415,5 @@ void CTriggerEntityIterator::Iterate(CBaseEntity *pEntity)
 		useType = USE_TOGGLE;
 		break;
 	}
-	SUB_UseTargets(pEntity, useType);
+	SUB_UseTargets(pEntity, useType, 0);
 }

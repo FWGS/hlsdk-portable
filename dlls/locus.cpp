@@ -425,7 +425,7 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 
 	if (pev->target)
 	{
-		FireTargets( STRING(pev->target), pBeam, this );
+		FireTargets( STRING(pev->target), pBeam, this , USE_TOGGLE, 0);
 	}
 }
 
@@ -1339,7 +1339,7 @@ void CLocusVariable::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 		pMark->pev->targetname = m_iszTargetName;
 		pMark->pev->nextthink = gpGlobals->time + m_fDuration;
 
-		FireTargets(STRING(m_iszFireOnSpawn), pMark, this);
+		FireTargets(STRING(m_iszFireOnSpawn), pMark, this, USE_TOGGLE, 0);
 	}
 	else
 	{
@@ -1347,7 +1347,7 @@ void CLocusVariable::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 		pev->movedir = vecDir;
 		pev->frags = fRatio;
 
-		FireTargets(STRING(m_iszFireOnSpawn), this, this);
+		FireTargets(STRING(m_iszFireOnSpawn), this, this, USE_TOGGLE, 0);
 	}
 }
 
@@ -1517,12 +1517,12 @@ void CCalcEvalNumber::Use(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 		if (m_storeIn)
 			FireTargets(STRING(m_storeIn), pActivator, this, USE_SET, result);
 		if (pev->target)
-			FireTargets(STRING(pev->target), pActivator, this);
+			FireTargets(STRING(pev->target), pActivator, this, USE_TOGGLE, 0);
 	}
 	else
 	{
 		if (m_triggerOnFail)
-			FireTargets(STRING(m_triggerOnFail), pActivator, this);
+			FireTargets(STRING(m_triggerOnFail), pActivator, this, USE_TOGGLE, 0);
 	}
 }
 
