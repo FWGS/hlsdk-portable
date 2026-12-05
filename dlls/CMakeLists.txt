@@ -101,6 +101,8 @@ set (SVDLL_SOURCES
 	items.cpp
 	leech.cpp
 	lights.cpp
+	locus.cpp
+	map_logic.cpp
 	maprules.cpp
 	monstermaker.cpp
 	monsters.cpp
