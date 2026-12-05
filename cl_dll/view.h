@@ -18,6 +18,11 @@
 #endif
 
 void V_Init( void );
+
+// Apply accumulated cosmetic recoil to the first-person viewmodel.
+// Angles are degrees; translations are GoldSrc world units.
+void V_ApplyWeaponRecoil( float pitch, float yaw, float roll,
+	float back, float side, float up, float snapback );
 void V_StartPitchDrift( void );
 void V_StopPitchDrift( void );
 #endif // !VIEWH
