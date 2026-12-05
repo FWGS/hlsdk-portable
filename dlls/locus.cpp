@@ -106,6 +106,12 @@ bool TryCalcLocus_Ratio(CBaseEntity *pLocus, const char *szText, float& result, 
 		if (szText[i] == '.' && szText[i + 1] == '.')
 		{
 			char szComponentName[128];
+			if (i >= (int)sizeof(szComponentName))
+			{
+				if (showError)
+					ALERT(at_error, "Locus ratio expression is too long (maximum %d characters): \"%s\"\\n", (int)sizeof(szComponentName) - 1, szText);
+				return false;
+			}
 			strncpy(szComponentName, szText, i);
 			szComponentName[i] = '\0';
 
@@ -367,7 +373,7 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 	switch(pev->impulse)
 	{
 	case 0: // ents
-		pStartEnt = UTIL_FindEntityByTargetname(NULL, STRING(m_iszStart), pActivator);
+		pStartEnt = FStringNull(m_iszStart) ? this : UTIL_FindEntityByTargetname(NULL, STRING(m_iszStart), pActivator);
 		pEndEnt = UTIL_FindEntityByTargetname(NULL, STRING(m_iszEnd), pActivator);
 
 		if (pStartEnt == NULL || pEndEnt == NULL)
@@ -377,7 +383,9 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 		break;
 
 	case 1: // pointent
-		if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ))
+		if (FStringNull(m_iszStart))
+			vecStartPos = pev->origin;
+		else if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ))
 			return;
 
 		pEndEnt = UTIL_FindEntityByTargetname(NULL, STRING(m_iszEnd), pActivator);
@@ -388,15 +396,22 @@ void CLocusBeam::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 		pBeam->PointEntInit( vecStartPos, pEndEnt->entindex(), m_iEndAttachment );
 		break;
 	case 2: // points
-		if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ) || !TryCalcLocus_Position( this, pActivator, STRING(m_iszEnd), vecEndPos )) {
+		if (FStringNull(m_iszStart))
+			vecStartPos = pev->origin;
+		else if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ))
 			return;
-		}
+		if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszEnd), vecEndPos ))
+			return;
 
 		pBeam = CBeam::BeamCreate( STRING(m_iszSprite), m_iWidth );
 		pBeam->PointsInit( vecStartPos, vecEndPos );
 		break;
 	case 3: // point & offset
-		if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ) || !TryCalcLocus_Velocity( this, pActivator, STRING(m_iszEnd), vecEndPos ))
+		if (FStringNull(m_iszStart))
+			vecStartPos = pev->origin;
+		else if (!TryCalcLocus_Position( this, pActivator, STRING(m_iszStart), vecStartPos ))
+			return;
+		if (!TryCalcLocus_Velocity( this, pActivator, STRING(m_iszEnd), vecEndPos ))
 			return;
 
 		pBeam = CBeam::BeamCreate( STRING(m_iszSprite), m_iWidth );
@@ -479,7 +494,8 @@ bool CCalcPosition::CalcPosition( CBaseEntity *pLocus, Vector* outVector )
 		pAnimatingSubject = pSubject->MyAnimatingPointer();
 		if (!pAnimatingSubject)
 		{
-			ALERT(at_console, "%s \"%s\" can't get attachment points from non-animating entity\n");
+			ALERT(at_console, "%s \"%s\" can't get attachment points from non-animating entity\n",
+				STRING(pev->classname), STRING(pev->targetname));
 			return false;
 		}
 	}
@@ -561,59 +577,89 @@ bool CCalcPosition::CalcPosition( CBaseEntity *pLocus, Vector* outVector )
 
 static bool ClampToMinMax(CBaseEntity* pLocus, float& fBasis, string_t iszMin, string_t iszMax, int clampPolicy)
 {
-	if (!FStringNull(iszMin))
+	const bool hasMin = !FStringNull(iszMin);
+	const bool hasMax = !FStringNull(iszMax);
+	float fMin = 0.0f;
+	float fMax = 0.0f;
+
+	if (hasMin && !TryCalcLocus_Ratio(pLocus, STRING(iszMin), fMin))
+		return false;
+	if (hasMax && !TryCalcLocus_Ratio(pLocus, STRING(iszMax), fMax))
+		return false;
+
+	if (!std::isfinite(fBasis) ||
+		(hasMin && !std::isfinite(fMin)) ||
+		(hasMax && !std::isfinite(fMax)))
 	{
-		float fMin = 0;
-		if (!TryCalcLocus_Ratio( pLocus, STRING(iszMin), fMin))
-			return false;
+		ALERT(at_error, "Non-finite value encountered while clamping a Locus ratio\\n");
+		return false;
+	}
 
-		if (!FStringNull(iszMax))
+	if (hasMin && hasMax)
+	{
+		if (fMin > fMax)
 		{
-			float fMax = 0;
-			if (!TryCalcLocus_Ratio( pLocus, STRING(iszMax), fMax))
-				return false;
-
-			if (fBasis >= fMin && fBasis <= fMax) {
-				return true;
-			}
-			switch (clampPolicy)
-			{
-			case 0:
-				if (fBasis < fMin)
-					fBasis = fMin;
-				else
-					fBasis = fMax;
-				return true;
-			case 1:
-				while (fBasis < fMin)
-					fBasis += fMax - fMin;
-				while (fBasis > fMax)
-					fBasis -= fMax - fMin;
-				return true;
-			case 2:
-				while (fBasis < fMin || fBasis > fMax)
-				{
-					if (fBasis < fMin)
-						fBasis = fMin + fMax - fBasis;
-					else
-						fBasis = fMax + fMax - fBasis;
-				}
-				return true;
-			}
+			ALERT(at_error, "Invalid Locus clamp range: minimum %g exceeds maximum %g\\n", fMin, fMax);
+			return false;
 		}
 
-		if (fBasis < fMin)
-			fBasis = fMin; // crop to nearest value
-	}
-	else if (!FStringNull(iszMax))
-	{
-		float fMax = 0;
-		if (!TryCalcLocus_Ratio( pLocus, STRING(iszMax), fMax))
-			return false;
+		// A zero-width range represents a fixed value. Handle it before the
+		// wrap/bounce paths so they cannot get stuck with a zero period.
+		if (fMin == fMax)
+		{
+			fBasis = fMin;
+			return true;
+		}
 
-		if (fBasis > fMax)
-			fBasis = fMax; // crop to nearest value
+		if (fBasis >= fMin && fBasis <= fMax)
+			return true;
+
+		switch (clampPolicy)
+		{
+		case 0:
+			fBasis = (fBasis < fMin) ? fMin : fMax;
+			return true;
+
+		case 1: // Wrap around the [min, max) interval.
+		{
+			const float range = fMax - fMin;
+			const float distance = fBasis - fMin;
+			if (!std::isfinite(range) || !std::isfinite(distance) || range <= 0.0f)
+				return false;
+			float offset = std::fmod(distance, range);
+			if (offset < 0.0f)
+				offset += range;
+			fBasis = fMin + offset;
+			return std::isfinite(fBasis);
+		}
+
+		case 2: // Reflect over the endpoints (bouncing range).
+		{
+			const float range = fMax - fMin;
+			const float distance = fBasis - fMin;
+			const float period = 2.0f * range;
+			if (!std::isfinite(range) || !std::isfinite(distance) ||
+				!std::isfinite(period) || range <= 0.0f || period <= 0.0f)
+				return false;
+			float offset = std::fmod(distance, period);
+			if (offset < 0.0f)
+				offset += period;
+			fBasis = (offset <= range) ? (fMin + offset) : (fMax - (offset - range));
+			return std::isfinite(fBasis);
+		}
+
+		default:
+			// Unknown policies safely fall back to ordinary clamping.
+			fBasis = (fBasis < fMin) ? fMin : fMax;
+			return true;
+		}
 	}
+
+	if (hasMin && fBasis < fMin)
+		fBasis = fMin;
+	else if (hasMax && fBasis > fMax)
+		fBasis = fMax;
+
 	return true;
 }
 
@@ -980,7 +1026,8 @@ bool CCalcSubVelocity::CalcVelocity( CBaseEntity *pLocus, Vector* outResult )
 		pAnimatingSubject = pLocus->MyAnimatingPointer();
 		if (!pAnimatingSubject)
 		{
-			ALERT(at_console, "%s \"%s\" can't get attachment points from non-animating entity\n");
+			ALERT(at_console, "%s \"%s\" can't get attachment points from non-animating entity\n",
+				STRING(pev->classname), STRING(pev->targetname));
 			return false;
 		}
 	}
@@ -1128,8 +1175,16 @@ bool CCalcVelocityPath::CalcVelocity( CBaseEntity *pLocus, Vector* outVector )
 
 	if (pev->health)
 	{
-		float len = vecOffs.Length();
-		switch ((int)pev->health)
+		const float len = vecOffs.Length();
+		const int lengthMode = (int)pev->health;
+		if (lengthMode >= 1 && lengthMode <= 3 && (!std::isfinite(len) || len <= 0.0f))
+		{
+			ALERT(at_warning, "%s \"%s\" cannot apply inverse-length scaling to a zero or invalid vector\\n",
+				STRING(pev->classname), STRING(pev->targetname));
+			return false;
+		}
+
+		switch (lengthMode)
 		{
 		case 1:
 			vecOffs /= len;
@@ -1209,7 +1264,8 @@ void CCalcVelocityPolar::Spawn()
 bool CCalcVelocityPolar::CalcVelocity( CBaseEntity *pLocus, Vector* outResult )
 {
 	Vector vecBasis = g_vecZero;
-	TryCalcLocus_Velocity( this, pLocus, STRING(pev->netname), vecBasis );
+	if (!TryCalcLocus_Velocity( this, pLocus, STRING(pev->netname), vecBasis ))
+		return false;
 	Vector vecAngles = UTIL_VecToAngles( vecBasis ) + pev->angles;
 	Vector vecOffset = g_vecZero;
 	if (pev->message) {
