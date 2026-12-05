@@ -367,6 +367,18 @@ public:
 	inline BOOL HasMemory( int iMemory ) { if ( m_afMemory & iMemory ) return TRUE; return FALSE; }
 	inline BOOL HasAllMemories( int iMemory ) { if ( (m_afMemory & iMemory) == iMemory ) return TRUE; return FALSE; }
 
+	// Locus ratio: remaining health fraction for living monsters and players.
+	bool CalcRatio(CBaseEntity* pLocus, float* outResult) override
+	{
+		if (pev->deadflag == DEAD_NO && pev->health > 0.0f && pev->max_health > 0.0f)
+		{
+			const float ratio = pev->health / pev->max_health;
+			*outResult = ratio > 1.0f ? 1.0f : ratio;
+		}
+		else *outResult = 0.0f;
+		return true;
+	}
+
 	BOOL ExitScriptedSequence();
 	BOOL CineCleanup();
 
