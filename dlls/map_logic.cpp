@@ -166,7 +166,7 @@ public:
 		}
 	}
 
-	bool IsTriggered(CBaseEntity *pActivator) override
+	BOOL IsTriggered(CBaseEntity *pActivator) override
 	{
 		bool valueSuccess;
 		const float baseValue = CalcBaseValue(valueSuccess, pActivator);
@@ -174,11 +174,11 @@ public:
 		const float compareValue = CalcCompareValue(compareValueSuccess, pActivator);
 
 		if (!valueSuccess || !compareValueSuccess) {
-			return false;
+			return FALSE;
 		}
 
 		const int compareResult = DoCompareValues(baseValue, compareValue);
-		return IsComparisonPassed(compareResult);
+		return IsComparisonPassed(compareResult) ? TRUE : FALSE;
 	}
 
 	string_t m_onComparisonPass;
