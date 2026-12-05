@@ -2238,14 +2238,13 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 	static int lastModelIndex = -1;
 	static model_t *lastViewModel = NULL;
 	static int debugReported = 0;
+	static int testPoseReported = 0;
+	static float nextDebugTime = 0.0f;
 	float frametime;
 	float targetDecay;
 	float followWeight;
 	float followRate;
-	vec3_t forward, right, up, rotated;
-	float pitchAngle;
-	float yawAngle;
-	float rollAngle;
+	vec3_t forward, right, up;
 	int i;
 
 	if( !pparams )
@@ -2260,13 +2259,17 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 		lastModelIndex = -1;
 		lastViewModel = NULL;
 		debugReported = 0;
+		testPoseReported = 0;
 		return;
 	}
 
-	// Do not carry one weapon model's accumulated offset into another.
+	// Preserve a pending first-shot impulse when this is the first valid
+	// viewmodel frame. Only clear recoil when replacing an already-known model.
 	if( lastModelIndex != view->curstate.modelindex || lastViewModel != view->model )
 	{
-		V_ClearWeaponRecoil();
+		if( lastModelIndex != -1 || lastViewModel != NULL )
+			V_ClearWeaponRecoil();
+
 		lastModelIndex = view->curstate.modelindex;
 		lastViewModel = view->model;
 	}
@@ -2278,17 +2281,34 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 		debugReported = 1;
 	}
 
+	// Held diagnostic pose: bypass spring recovery and hold a large transform
+	// until cl_weapon_recoil_test is set back to zero.
+	if( cl_weapon_recoil_test && cl_weapon_recoil_test->value > 0.5f )
 	{
-		static int testWasActive = 0;
-		int testIsActive = ( cl_weapon_recoil_test && cl_weapon_recoil_test->value > 0.5f );
+		AngleVectors( view->angles, forward, right, up );
+		VectorMA( view->origin, -18.0f, forward, view->origin );
+		VectorMA( view->origin,   8.0f, right, view->origin );
+		VectorMA( view->origin,   4.0f, up, view->origin );
 
-		if( testIsActive && !testWasActive )
+		view->angles[PITCH] += 18.0f;
+		view->angles[YAW] += 15.0f;
+		view->angles[ROLL] += 20.0f;
+
+		VectorCopy( view->origin, view->curstate.origin );
+		VectorCopy( view->origin, view->latched.prevorigin );
+		VectorCopy( view->angles, view->curstate.angles );
+		VectorCopy( view->angles, view->latched.prevangles );
+
+		if( !testPoseReported )
 		{
-			gEngfuncs.Con_Printf( "[weapon recoil] TEST impulse triggered\n" );
-			V_ApplyWeaponRecoil( -28.0f, 8.0f, 12.0f, 7.5f, 2.5f, 1.5f, 4.0f );
+			gEngfuncs.Con_Printf( "[weapon recoil] HELD TEST POSE applied: origin %.2f %.2f %.2f, angles %.2f %.2f %.2f\n",
+				view->origin[0], view->origin[1], view->origin[2],
+				view->angles[0], view->angles[1], view->angles[2] );
+			testPoseReported = 1;
 		}
-		testWasActive = testIsActive;
+		return;
 	}
+	testPoseReported = 0;
 
 	frametime = Q_min( 0.05f, Q_max( 0.0f, pparams->frametime ));
 	if( frametime > 0.0f )
@@ -2312,44 +2332,37 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 		}
 	}
 
-	// Apply positional kick in the viewmodel's local basis, then rotation.
+	// Apply translation in the viewmodel's local basis.
 	AngleVectors( view->angles, forward, right, up );
 	VectorMA( view->origin, -g_vecWeaponRecoilCurrentOffset[0], forward, view->origin );
 	VectorMA( view->origin,  g_vecWeaponRecoilCurrentOffset[1], right, view->origin );
 	VectorMA( view->origin,  g_vecWeaponRecoilCurrentOffset[2], up, view->origin );
 
-	// Rotate around the weapon's local axes rather than adding world Euler
-	// components. This keeps pitch/yaw/roll coherent while free-aim is active.
-	pitchAngle = g_vecWeaponRecoilCurrentAngles[0];
-	yawAngle = g_vecWeaponRecoilCurrentAngles[1];
-	rollAngle = g_vecWeaponRecoilCurrentAngles[2];
+	// Use GoldSrc's native viewmodel Euler channels directly. The studio
+	// renderer consumes view->angles; no basis-to-Euler reconstruction is used.
+	view->angles[PITCH] += g_vecWeaponRecoilCurrentAngles[0];
+	view->angles[YAW] += g_vecWeaponRecoilCurrentAngles[1];
+	view->angles[ROLL] += g_vecWeaponRecoilCurrentAngles[2];
 
-	if( pitchAngle > 0.001f || pitchAngle < -0.001f ||
-		yawAngle > 0.001f || yawAngle < -0.001f ||
-		rollAngle > 0.001f || rollAngle < -0.001f )
+	// Publish the final transform to the live viewmodel entity and interpolation
+	// state so built-in and external studio renderers see the same pose.
+	VectorCopy( view->origin, view->curstate.origin );
+	VectorCopy( view->origin, view->latched.prevorigin );
+	VectorCopy( view->angles, view->curstate.angles );
+	VectorCopy( view->angles, view->latched.prevangles );
+
+	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f &&
+		pparams->time >= nextDebugTime )
 	{
-		V_RotateVectorAroundAxis( right, forward, rollAngle, rotated );
-		VectorCopy( rotated, right );
-		V_RotateVectorAroundAxis( up, forward, rollAngle, rotated );
-		VectorCopy( rotated, up );
-
-		V_RotateVectorAroundAxis( forward, right, pitchAngle, rotated );
-		VectorCopy( rotated, forward );
-		V_RotateVectorAroundAxis( up, right, pitchAngle, rotated );
-		VectorCopy( rotated, up );
-
-		V_RotateVectorAroundAxis( forward, up, yawAngle, rotated );
-		VectorCopy( rotated, forward );
-		V_VectorAnglesWithUp( forward, up, view->angles );
-	}
-
-	if( !( cl_viewbob && cl_viewbob->value ))
-	{
-		VectorCopy( view->angles, view->curstate.angles );
-		VectorCopy( view->angles, view->latched.prevangles );
+		gEngfuncs.Con_Printf( "[weapon recoil] frame dt %.4f current angle %.2f %.2f %.2f offset %.2f %.2f %.2f | view origin %.2f %.2f %.2f angles %.2f %.2f %.2f\n",
+			frametime,
+			g_vecWeaponRecoilCurrentAngles[0], g_vecWeaponRecoilCurrentAngles[1], g_vecWeaponRecoilCurrentAngles[2],
+			g_vecWeaponRecoilCurrentOffset[0], g_vecWeaponRecoilCurrentOffset[1], g_vecWeaponRecoilCurrentOffset[2],
+			view->origin[0], view->origin[1], view->origin[2],
+			view->angles[0], view->angles[1], view->angles[2] );
+		nextDebugTime = pparams->time + 0.5f;
 	}
 }
-
 /*
 =============
 V_Init
