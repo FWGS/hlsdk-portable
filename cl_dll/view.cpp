@@ -2226,11 +2226,11 @@ void V_ApplyWeaponRecoil( float pitch, float yaw, float roll,
 
 /*
 =============
-V_ApplyWeaponRecoilToViewModel
+V_ApplyWeaponRecoilToView
 
-Frame-rate-independent two-stage recovery inspired by the accumulated
-target/current model: the target returns first, then the viewmodel follows.
-This changes only weapon presentation, not player aim or bullet direction.
+Frame-rate-independent two-stage recovery for weapon recoil. The spring is
+applied to the actual first-person view origin and angles, not the viewmodel
+entity transform, so it works with built-in and external studio renderers.
 =============
 */
 static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
