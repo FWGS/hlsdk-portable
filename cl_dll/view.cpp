@@ -2227,7 +2227,10 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 	float targetDecay;
 	float followWeight;
 	float followRate;
-	vec3_t forward, right, up;
+	vec3_t forward, right, up, rotated;
+	float pitchAngle;
+	float yawAngle;
+	float rollAngle;
 	int i;
 
 	if( !pparams )
@@ -2280,9 +2283,25 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 	VectorMA( view->origin,  g_vecWeaponRecoilCurrentOffset[1], right, view->origin );
 	VectorMA( view->origin,  g_vecWeaponRecoilCurrentOffset[2], up, view->origin );
 
-	view->angles[PITCH] += g_vecWeaponRecoilCurrentAngles[0];
-	view->angles[YAW]   += g_vecWeaponRecoilCurrentAngles[1];
-	view->angles[ROLL]  += g_vecWeaponRecoilCurrentAngles[2];
+	// Rotate around the weapon's local axes rather than adding world Euler
+	// components. This keeps pitch/yaw/roll coherent while free-aim is active.
+	pitchAngle = g_vecWeaponRecoilCurrentAngles[0];
+	yawAngle = g_vecWeaponRecoilCurrentAngles[1];
+	rollAngle = g_vecWeaponRecoilCurrentAngles[2];
+
+	V_RotateVectorAroundAxis( right, forward, rollAngle, rotated );
+	VectorCopy( rotated, right );
+	V_RotateVectorAroundAxis( up, forward, rollAngle, rotated );
+	VectorCopy( rotated, up );
+
+	V_RotateVectorAroundAxis( forward, right, pitchAngle, rotated );
+	VectorCopy( rotated, forward );
+	V_RotateVectorAroundAxis( up, right, pitchAngle, rotated );
+	VectorCopy( rotated, up );
+
+	V_RotateVectorAroundAxis( forward, up, yawAngle, rotated );
+	VectorCopy( rotated, forward );
+	V_VectorAnglesWithUp( forward, up, view->angles );
 
 	if( !( cl_viewbob && cl_viewbob->value ))
 	{
