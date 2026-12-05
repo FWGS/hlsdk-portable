@@ -516,8 +516,7 @@ static void EV_FireGlock_Impl( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( empty ? GLOCK_SHOOT_EMPTY : GLOCK_SHOOT, 0 );
 
-		// HL2's pistol resets accumulated view punch on every shot,
-		// then applies a small randomized kick instead of stacking recoil.
+		// A short, sharp viewmodel impulse gives the pistol a restrained kick.
 		V_ApplyWeaponRecoil( -2.5f,
 			gEngfuncs.pfnRandomFloat( -0.35f, 0.35f ),
 			gEngfuncs.pfnRandomFloat( -0.55f, 0.55f ),
@@ -701,10 +700,10 @@ void EV_FireMP5( event_args_t *args )
 		EV_MuzzleFlash();
 		gEngfuncs.pEventAPI->EV_WeaponAnimation( MP5_FIRE1 + gEngfuncs.pfnRandomLong( 0, 2 ), 0 );
 
-		V_ApplyWeaponRecoil( -0.65f,
+		V_ApplyWeaponRecoil( -1.1f,
+			gEngfuncs.pfnRandomFloat( -0.12f, 0.12f ),
 			gEngfuncs.pfnRandomFloat( -0.18f, 0.18f ),
-			gEngfuncs.pfnRandomFloat( -0.25f, 0.25f ),
-			0.55f, gEngfuncs.pfnRandomFloat( -0.06f, 0.06f ), 0.02f, 13.0f );
+			0.6f, gEngfuncs.pfnRandomFloat( -0.04f, 0.04f ), 0.02f, 7.5f );
 	}
 
 	EV_GetDefaultShellInfo( args, origin, velocity, ShellVelocity, ShellOrigin, forward, right, up, 20, -12, 4 );
