@@ -21,3 +21,8 @@ Upstream source references:
 - Logic entity implementations: https://github.com/FreeSlave/halflife-featureful/blob/featureful/dlls/triggers.cpp
 - Mapper definitions: https://github.com/FreeSlave/halflife-featureful/blob/featureful/fgd/halflife.fgd
 - Upstream license: https://github.com/FreeSlave/halflife-featureful/blob/featureful/LICENSE
+## Half-Life base FGD
+
+`mapping/halflife_featureful.fgd` includes the standard Half-Life 3.0.0.1 game definitions from `halflife.fgd`, mirrored at https://github.com/valvhammer/hl-fgds. The original base-file header and version comments are retained in the combined file.
+
+The combined FGD also includes this project's `env_fog` definition and the Featureful advanced map-logic definitions described above. Use the combined file as one editor FGD; do not load the component fragments alongside it.
