@@ -2289,19 +2289,24 @@ static void V_ApplyWeaponRecoilToViewModel( struct ref_params_s *pparams, cl_ent
 	yawAngle = g_vecWeaponRecoilCurrentAngles[1];
 	rollAngle = g_vecWeaponRecoilCurrentAngles[2];
 
-	V_RotateVectorAroundAxis( right, forward, rollAngle, rotated );
-	VectorCopy( rotated, right );
-	V_RotateVectorAroundAxis( up, forward, rollAngle, rotated );
-	VectorCopy( rotated, up );
+	if( pitchAngle > 0.001f || pitchAngle < -0.001f ||
+		yawAngle > 0.001f || yawAngle < -0.001f ||
+		rollAngle > 0.001f || rollAngle < -0.001f )
+	{
+		V_RotateVectorAroundAxis( right, forward, rollAngle, rotated );
+		VectorCopy( rotated, right );
+		V_RotateVectorAroundAxis( up, forward, rollAngle, rotated );
+		VectorCopy( rotated, up );
 
-	V_RotateVectorAroundAxis( forward, right, pitchAngle, rotated );
-	VectorCopy( rotated, forward );
-	V_RotateVectorAroundAxis( up, right, pitchAngle, rotated );
-	VectorCopy( rotated, up );
+		V_RotateVectorAroundAxis( forward, right, pitchAngle, rotated );
+		VectorCopy( rotated, forward );
+		V_RotateVectorAroundAxis( up, right, pitchAngle, rotated );
+		VectorCopy( rotated, up );
 
-	V_RotateVectorAroundAxis( forward, up, yawAngle, rotated );
-	VectorCopy( rotated, forward );
-	V_VectorAnglesWithUp( forward, up, view->angles );
+		V_RotateVectorAroundAxis( forward, up, yawAngle, rotated );
+		VectorCopy( rotated, forward );
+		V_VectorAnglesWithUp( forward, up, view->angles );
+	}
 
 	if( !( cl_viewbob && cl_viewbob->value ))
 	{
