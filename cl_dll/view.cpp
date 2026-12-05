@@ -2241,7 +2241,6 @@ static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 	float targetDecay;
 	float followWeight;
 	float followRate;
-	int testIsActive;
 	int i;
 
 	if( !pparams )
@@ -2252,6 +2251,7 @@ static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 		CL_IsThirdPerson() || pparams->viewentity > pparams->maxclients )
 	{
 		V_ClearWeaponRecoil();
+		testPoseReported = 0;
 		return;
 	}
 
@@ -2329,6 +2329,7 @@ static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 		nextDebugTime = pparams->time + 0.5f;
 	}
 }
+
 /*
 =============
 V_Init
