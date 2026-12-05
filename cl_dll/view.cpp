@@ -2296,6 +2296,16 @@ static void V_ApplyWeaponRecoilToView( struct ref_params_s *pparams )
 	pparams->viewangles[YAW] += g_vecWeaponRecoilCurrentAngles[1];
 	pparams->viewangles[ROLL] += g_vecWeaponRecoilCurrentAngles[2];
 
+	// Apply the profile's positional kick in camera-local axes. This is kept
+	// modest and decays through the same spring as the angular recoil.
+	{
+		vec3_t forward, right, up;
+		AngleVectors( pparams->viewangles, forward, right, up );
+		VectorMA( pparams->vieworg, -g_vecWeaponRecoilCurrentOffset[0], forward, pparams->vieworg );
+		VectorMA( pparams->vieworg,  g_vecWeaponRecoilCurrentOffset[1], right, pparams->vieworg );
+		VectorMA( pparams->vieworg,  g_vecWeaponRecoilCurrentOffset[2], up, pparams->vieworg );
+	}
+
 	if( cl_weapon_recoil_debug && cl_weapon_recoil_debug->value > 0.0f &&
 		pparams->time >= nextDebugTime )
 	{
