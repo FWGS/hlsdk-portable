@@ -136,7 +136,7 @@ void CNuclearBombButton::Spawn()
 
 void CNuclearBombButton::SetNuclearBombButton(bool on)
 {
-	pev->skin = 1;
+	pev->skin = on ? 1 : 0;
 }
 
 class CNuclearBomb : public CBaseToggle
