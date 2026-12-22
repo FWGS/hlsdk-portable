@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_DESKTOPICON_H
 #define VGUI_DESKTOPICON_H
 

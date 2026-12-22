@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_KEYCODE_H
 #define VGUI_KEYCODE_H
 

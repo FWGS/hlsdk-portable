@@ -1,3 +1,4 @@
+#pragma once
 #ifndef BYTESWAP_H
 #define BYTESWAP_H
 

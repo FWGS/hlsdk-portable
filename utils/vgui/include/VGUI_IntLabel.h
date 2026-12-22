@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_INTLABEL_H
 #define VGUI_INTLABEL_H
 

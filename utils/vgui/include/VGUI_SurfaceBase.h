@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_SURFACEBASE_H
 #define VGUI_SURFACEBASE_H
 

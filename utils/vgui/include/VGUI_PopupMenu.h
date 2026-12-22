@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_POPUPMENU_H
 #define VGUI_POPUPMENU_H
 

@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_FILEINPUTSTREAM_H
 #define VGUI_FILEINPUTSTREAM_H
 

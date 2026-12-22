@@ -27,6 +27,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
 */
+#pragma once
 #ifndef VGUI_API_H
 #define VGUI_API_H
 

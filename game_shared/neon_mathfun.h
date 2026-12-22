@@ -25,6 +25,7 @@
   (this is the zlib license)
 */
 
+#pragma once
 #include <arm_neon.h>
 #if defined( __aarch64__ ) || defined( _M_ARM64 )
 #define NEON_MLA( acc, a, b )  vfmaq_f32( acc, a, b )

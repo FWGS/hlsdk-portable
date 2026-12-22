@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_LOWEREDBORDER_H
 #define VGUI_LOWEREDBORDER_H
 

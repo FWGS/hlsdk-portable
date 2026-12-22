@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TICKSIGNAL_H
 #define VGUI_TICKSIGNAL_H
 

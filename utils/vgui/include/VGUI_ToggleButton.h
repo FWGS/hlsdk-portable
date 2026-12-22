@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TOGGLEBUTTON_H
 #define VGUI_TOGGLEBUTTON_H
 
