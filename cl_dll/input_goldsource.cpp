@@ -712,7 +712,7 @@ void GoldSourceInput::IN_GetMouseDelta( int *pOutX, int *pOutY)
 
 	if(active)
 	{
-		int deltaX, deltaY;
+		int deltaX = 0, deltaY = 0;
 #if XASH_WIN32
 		if ( !m_bRawInput )
 		{
@@ -951,7 +951,7 @@ void GoldSourceInput::IN_Accumulate (void)
 			{
 				if (sdl2Lib)
 				{
-					int deltaX, deltaY;
+					int deltaX = 0, deltaY = 0;
 					safe_pfnSDL_GetRelativeMouseState( &deltaX, &deltaY );
 					mx_accum += deltaX;
 					my_accum += deltaY;
