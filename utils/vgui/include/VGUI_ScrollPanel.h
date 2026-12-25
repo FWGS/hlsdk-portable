@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_SCROLLPANEL_H
 #define VGUI_SCROLLPANEL_H
 

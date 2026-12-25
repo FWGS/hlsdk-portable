@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_FOCUSNAVGROUP_H
 #define VGUI_FOCUSNAVGROUP_H
 

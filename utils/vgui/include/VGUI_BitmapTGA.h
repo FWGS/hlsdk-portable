@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_BITMAPTGA_H
 #define VGUI_BITMAPTGA_H
 

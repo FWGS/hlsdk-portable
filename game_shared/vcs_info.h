@@ -1,3 +1,4 @@
+#pragma once
 #ifndef VCS_INFO_H
 #define VCS_INFO_H
 

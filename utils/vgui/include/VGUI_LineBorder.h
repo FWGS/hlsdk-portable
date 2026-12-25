@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_LINEBORDER_H
 #define VGUI_LINEBORDER_H
 

@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_BUILDGROUP_H
 #define VGUI_BUILDGROUP_H
 

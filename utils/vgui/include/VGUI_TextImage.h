@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TEXTIMAGE_H
 #define VGUI_TEXTIMAGE_H
 

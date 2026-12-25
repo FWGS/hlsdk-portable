@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_MESSAGEBOX_H
 #define VGUI_MESSAGEBOX_H
 

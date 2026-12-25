@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_RAISEDBORDER_H
 #define VGUI_RAISEDBORDER_H
 

@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_BUTTONGROUP_H
 #define VGUI_BUTTONGROUP_H
 

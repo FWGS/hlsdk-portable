@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_LAYOUTINFO_H
 #define VGUI_LAYOUTINFO_H
 

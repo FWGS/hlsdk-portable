@@ -1,3 +1,4 @@
+#pragma once
 #ifndef __WXDEBUG__
 #define __WXDEBUG__
 

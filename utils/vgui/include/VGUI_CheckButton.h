@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_CHECKBUTTON_H
 #define VGUI_CHECKBUTTON_H
 

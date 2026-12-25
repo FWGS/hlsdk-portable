@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_CONFIGWIZARD_H
 #define VGUI_CONFIGWIZARD_H
 
