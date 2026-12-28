@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_DAR_H
 #define VGUI_DAR_H
 

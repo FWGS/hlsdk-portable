@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TABLEPANEL_H
 #define VGUI_TABLEPANEL_H
 

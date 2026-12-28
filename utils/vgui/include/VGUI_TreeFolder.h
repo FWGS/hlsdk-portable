@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TREEFOLDER_H
 #define VGUI_TREEFOLDER_H
 

@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_RADIOBUTTON_H
 #define VGUI_RADIOBUTTON_H
 

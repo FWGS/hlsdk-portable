@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TASKBAR_H
 #define VGUI_TASKBAR_H
 

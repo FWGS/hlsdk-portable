@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_CURSOR_H
 #define VGUI_CURSOR_H
 

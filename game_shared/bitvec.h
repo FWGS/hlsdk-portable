@@ -4,6 +4,7 @@
 //
 // $NoKeywords: $
 //=============================================================================
+#pragma once
 #if !defined(BITVEC_H)
 #define BITVEC_H
 

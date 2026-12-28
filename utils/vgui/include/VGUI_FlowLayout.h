@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_FLOWLAYOUT_H
 #define VGUI_FLOWLAYOUT_H
 

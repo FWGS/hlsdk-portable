@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_INTCHANGESIGNAL_H
 #define VGUI_INTCHANGESIGNAL_H
 

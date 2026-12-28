@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #include <VGUI_Font.h>
 
 // handle to an individual scheme

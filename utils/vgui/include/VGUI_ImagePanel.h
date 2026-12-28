@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_IMAGEPANEL_H
 #define VGUI_IMAGEPANEL_H
 

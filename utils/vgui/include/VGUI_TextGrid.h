@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_TEXTGRID_H
 #define VGUI_TEXTGRID_H
 

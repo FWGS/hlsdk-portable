@@ -7,6 +7,7 @@
 *	All Rights Reserved.
 *
 ****/
+#pragma once
 #if !defined(__TF_DEFS_H)
 #define __TF_DEFS_H
 

@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_MENUSEPARATOR_H
 #define VGUI_MENUSEPARATOR_H
 

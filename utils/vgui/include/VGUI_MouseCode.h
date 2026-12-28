@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_MOUSECODE_H
 #define VGUI_MOUSECODE_H
 

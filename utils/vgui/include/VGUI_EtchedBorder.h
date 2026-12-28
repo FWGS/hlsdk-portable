@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_ETCHEDBORDER_H
 #define VGUI_ETCHEDBORDER_H
 

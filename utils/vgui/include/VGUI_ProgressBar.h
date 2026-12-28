@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 
+#pragma once
 #ifndef VGUI_PROGRESSBAR_H
 #define VGUI_PROGRESSBAR_H
 
