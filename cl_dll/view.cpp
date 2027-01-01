@@ -72,7 +72,7 @@ when crossing a water boudnary.
 */
 
 extern cvar_t	*cl_forwardspeed;
-extern cvar_t	*chase_active;
+cvar_t	*chase_active;
 extern cvar_t	*scr_ofsx, *scr_ofsy, *scr_ofsz;
 extern cvar_t	*cl_vsmoothing;
 extern cvar_t	*cl_viewbob;
@@ -94,6 +94,9 @@ vec3_t g_ev_punchangle;
 cvar_t	*scr_ofsx;
 cvar_t	*scr_ofsy;
 cvar_t	*scr_ofsz;
+cvar_t	*chase_right;
+cvar_t	*chase_up;
+cvar_t	*chase_back;
 
 cvar_t	*v_centermove;
 cvar_t	*v_centerspeed;
@@ -566,6 +569,8 @@ void V_CalcNormalRefdef( struct ref_params_s *pparams )
 		for( i = 0; i < 3; i++ )
 		{
 			pparams->vieworg[i] += -ofs[2] * camForward[i];
+			if( chase_active && chase_active->value )
+				pparams->vieworg[i] += chase_right->value * camRight[i] + chase_up->value * camUp[i] - chase_back->value * camForward[i];
 		}
 	}
 
@@ -1606,6 +1611,14 @@ void V_Init( void )
 	scr_ofsx = gEngfuncs.pfnRegisterVariable( "scr_ofsx","0", 0 );
 	scr_ofsy = gEngfuncs.pfnRegisterVariable( "scr_ofsy","0", 0 );
 	scr_ofsz = gEngfuncs.pfnRegisterVariable( "scr_ofsz","0", 0 );
+	chase_active = gEngfuncs.pfnGetCvarPointer( "chase_active" );
+	if( !chase_active )
+		chase_active = gEngfuncs.pfnRegisterVariable( "chase_active", "0", 0 );
+	if( !chase_active )
+		chase_active = gEngfuncs.pfnRegisterVariable( "chase_active", "0", 0 );
+	chase_right = gEngfuncs.pfnRegisterVariable( "chase_right", "0", 0 );
+	chase_up = gEngfuncs.pfnRegisterVariable( "chase_up", "0", 0 );
+	chase_back = gEngfuncs.pfnRegisterVariable( "chase_back", "0", 0 );
 
 	v_centermove = gEngfuncs.pfnRegisterVariable( "v_centermove", "0.15", 0 );
 	v_centerspeed = gEngfuncs.pfnRegisterVariable( "v_centerspeed","500", 0 );
